@@ -1,0 +1,3949 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f2eee5">
+  <meta name="description" content="Pocket Radio — a minimal vintage FM radio. Turn the dial through analog static to tune a warm chord and reveal a note hidden in the URL hash.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Pocket Radio">
+  <meta property="og:description" content="Turn the analog dial through quiet FM static to reveal a hidden note stored only in the URL hash.">
+  <meta property="og:image" content="https://peterkuo.github.io/pocket-radio/icons/app-512.png">
+  <title>Pocket Radio</title>
+  <meta name="robots" content="noindex">
+  <style>
+:root {
+  --bg: #f2eee5;
+  --surface: #fbf9f3;
+  --case: #e6dfd0;
+  --case-hi: #f0ebe0;
+  --case-edge: #cfc6b4;
+  --ink: #262b26;
+  --muted: #565c53;
+  --accent: #b8432e;
+  --accent-ink: #ffffff;
+  --accent-soft: #b8432e1f;
+  --dial-bg: #1d221e;
+  --dial-bg-warm: #2c271d;
+  --dial-ink: #ede7da;
+  --dial-dim: #9ba096;
+  --dial-warm: #e0a960;
+  --line: #d4cdbd;
+  --radius: 18px;
+  --tap-min: 44px;
+  --top-gap: 32px;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  font: 100%/1.48 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+@supports (height: 1svh) {
+  :root { --top-gap: clamp(24px, 4.2svh, 52px); }
+}
+
+@media (max-height: 500px) {
+  :root { --top-gap: 14px; }
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--ink);
+  overflow-x: hidden;
+}
+
+body {
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap))
+           max(14px, env(safe-area-inset-right, 0px))
+           max(14px, env(safe-area-inset-bottom, 0px))
+           max(14px, env(safe-area-inset-left, 0px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+button, select, input, textarea, a {
+  font: inherit;
+  color: inherit;
+}
+
+button, select, #offline {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  border: 0;
+  border-radius: 12px;
+  background: var(--line);
+  color: var(--ink);
+  padding: 8px 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button:active { filter: brightness(0.92); }
+button:disabled { opacity: 0.55; cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.tabular { font-variant-numeric: tabular-nums; font-family: var(--mono); }
+
+.crash-banner {
+  width: min(100%, 48rem);
+  margin-bottom: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #f5e2de;
+  border: 1px solid #d49b90;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.92rem;
+}
+.crash-banner[hidden] { display: none; }
+.crash-banner button { background: var(--accent); color: var(--accent-ink); min-height: 44px; white-space: nowrap; }
+
+.shell {
+  width: min(100%, 28rem);
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(12px, 2vh, 20px);
+}
+
+/* Header */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.brand-group {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.brand-group strong {
+  font-size: 1.08rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
+}
+
+.meta-line {
+  font-size: 0.82rem;
+  line-height: 1.25;
+  color: var(--muted);
+  white-space: nowrap;
+  user-select: text;
+}
+.meta-line small { font-size: inherit; }
+.meta-sep, .meta-author { color: var(--muted); opacity: 0.85; }
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+#language {
+  min-width: max(7.4rem, 112px);
+  max-width: none;
+  white-space: nowrap;
+  font-size: 0.92rem;
+  padding: 8px 10px;
+  background: var(--surface);
+  border: 1px solid var(--case-edge);
+}
+
+#help {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-weight: 600;
+  font-size: 1.05rem;
+  background: var(--surface);
+  border: 1px solid var(--case-edge);
+  flex-shrink: 0;
+}
+
+/* Main pocket radio casing */
+.radio-body {
+  background: linear-gradient(175deg, var(--case-hi) 0%, var(--case) 100%);
+  border: 1px solid var(--case-edge);
+  border-radius: 26px;
+  padding: clamp(14px, 3vw, 22px);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.72) inset,
+    0 14px 32px rgba(38, 43, 38, 0.08),
+    0 2px 6px rgba(38, 43, 38, 0.05);
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: clamp(14px, 2.6vh, 22px);
+  flex: 1 0 auto;
+  align-content: space-between;
+}
+
+.display-deck {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(12px, 2vh, 16px);
+  min-width: 0;
+}
+
+/* Smoked acrylic FM dial window */
+.dial-window {
+  --warmth: 0;
+  position: relative;
+  background:
+    radial-gradient(circle at 50% 62%,
+      rgba(224, 169, 96, calc(var(--warmth) * 0.22)) 0%,
+      rgba(29, 34, 30, 0) 68%),
+    var(--dial-bg);
+  color: var(--dial-ink);
+  border-radius: 16px;
+  padding: 12px 14px 10px;
+  border: 1px solid #353b36;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.16) inset;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.dial-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+
+.band-label {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  color: var(--dial-dim);
+}
+
+.signal-cluster {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lock-lamp {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #3d433e;
+  transition: background 180ms ease, box-shadow 180ms ease;
+}
+
+.lock-lamp.near {
+  background: #b87c3a;
+  box-shadow: 0 0 6px rgba(224, 169, 96, 0.45);
+}
+
+.lock-lamp.locked {
+  background: var(--dial-warm);
+  box-shadow: 0 0 10px rgba(224, 169, 96, 0.85);
+}
+
+.signal-bars {
+  width: 34px;
+  height: 14px;
+  display: block;
+}
+
+.signal-bars rect {
+  fill: #3e443f;
+  transition: fill 140ms ease;
+}
+
+.signal-bars rect.on {
+  fill: var(--dial-ink);
+}
+
+.signal-bars rect.warm {
+  fill: var(--dial-warm);
+}
+
+.freq-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+  line-height: 1.05;
+  margin: 2px 0 8px;
+}
+
+.freq-readout {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(2.35rem, 11vw, 3.25rem);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--dial-ink);
+  min-width: 4.5ch;
+  text-align: center;
+  transition: color 200ms ease;
+}
+
+.dial-window[data-locked="true"] .freq-readout {
+  color: #f6dcb1;
+}
+
+.freq-unit {
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  color: var(--dial-dim);
+  letter-spacing: 0.06em;
+}
+
+.scale-viewport {
+  position: relative;
+  height: 44px;
+  border-top: 1px solid rgba(237, 231, 218, 0.14);
+  border-bottom: 1px solid rgba(237, 231, 218, 0.14);
+  overflow: hidden;
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.scale-track {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+  display: block;
+}
+
+.scale-needle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2.5px;
+  transform: translateX(-50%);
+  background: var(--accent);
+  box-shadow: 0 0 6px rgba(184, 67, 46, 0.55);
+  pointer-events: none;
+}
+
+.scale-needle::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid var(--accent);
+}
+
+.dial-status {
+  height: 1.35em;
+  margin-top: 6px;
+  font-size: 0.78rem;
+  color: var(--dial-dim);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dial-window[data-locked="true"] .dial-status {
+  color: #e8c790;
+}
+
+/* Speaker grille & hidden message card */
+.speaker-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--case-edge);
+  min-width: 0;
+}
+
+.speaker-grille {
+  height: 22px;
+  border-radius: 6px;
+  background-image:
+    radial-gradient(circle, rgba(38, 43, 38, 0.24) 1.35px, transparent 1.7px);
+  background-size: 8px 6px;
+  background-position: 2px 2px;
+  opacity: 0.78;
+}
+
+.note-window {
+  position: relative;
+  min-height: 5.4rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px 2px;
+  overflow: hidden;
+}
+
+.note-meta {
+  font-size: 0.76rem;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  min-height: 1.1em;
+  font-weight: 600;
+}
+
+.note-text {
+  margin: 0;
+  font-size: 1.02rem;
+  line-height: 1.5;
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  transition: opacity 180ms ease, filter 180ms ease;
+  min-height: 3em;
+}
+
+.note-window[data-state="static"] .note-text {
+  opacity: 0;
+  filter: blur(6px);
+  user-select: none;
+}
+
+.note-window[data-state="emerging"] .note-text {
+  user-select: none;
+}
+
+.note-window[data-state="locked"] .note-text {
+  opacity: 1;
+  filter: blur(0);
+  user-select: text;
+}
+
+.note-static-veil {
+  position: absolute;
+  inset: 1.2rem 0 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 9px;
+  pointer-events: none;
+  transition: opacity 220ms ease;
+}
+
+.static-line {
+  display: block;
+  height: 7px;
+  border-radius: 4px;
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(38, 43, 38, 0.09) 0px,
+    rgba(38, 43, 38, 0.09) 10px,
+    rgba(38, 43, 38, 0.025) 10px,
+    rgba(38, 43, 38, 0.025) 16px
+  );
+  width: 92%;
+}
+.static-line.short { width: 64%; }
+
+.note-hint {
+  font-size: 0.8rem;
+  color: var(--muted);
+  min-height: 1.25em;
+  border-top: 1px dashed var(--line);
+  padding-top: 6px;
+  overflow-wrap: anywhere;
+}
+
+/* Control deck: Rotary Knob + Primary Buttons */
+.control-deck {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 2.4vh, 22px);
+}
+
+.knob-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.step-btn {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1px solid var(--case-edge);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 2px 4px rgba(38, 43, 38, 0.06);
+}
+
+.knob-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+}
+
+.tuning-knob {
+  position: relative;
+  width: clamp(164px, 48vw, 212px);
+  height: clamp(164px, 48vw, 212px);
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 35% 30%, #d8d1c2 0%, #c0b8a6 72%, #a89f8d 100%);
+  box-shadow:
+    0 12px 24px rgba(38, 43, 38, 0.16),
+    0 3px 6px rgba(38, 43, 38, 0.14),
+    0 1px 1px rgba(255, 255, 255, 0.6) inset;
+}
+
+.tuning-knob.dragging {
+  cursor: grabbing;
+}
+
+.tuning-knob:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.knob-knurl {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.knob-cap {
+  position: relative;
+  width: 78%;
+  height: 78%;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    #dbd4c7 0deg,
+    #ece6da 52deg,
+    #cfc7b8 118deg,
+    #f1ece1 190deg,
+    #cbc3b3 255deg,
+    #e8e2d6 315deg,
+    #dbd4c7 360deg
+  );
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow:
+    0 2px 5px rgba(38, 43, 38, 0.12),
+    0 0 0 1px rgba(80, 76, 68, 0.18);
+  will-change: transform;
+  pointer-events: none;
+}
+
+.knob-marker {
+  position: absolute;
+  top: 10%;
+  left: 50%;
+  width: 3.5px;
+  height: 21%;
+  border-radius: 2px;
+  transform: translateX(-50%);
+  background: var(--accent);
+}
+
+.knob-dimple {
+  position: absolute;
+  bottom: 16%;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  transform: translateX(-50%);
+  background: radial-gradient(circle at 65% 65%, #f0ebe0 0%, #cfc7b8 65%, #b5ad9e 100%);
+  box-shadow: 0 1px 3px rgba(38, 43, 38, 0.22) inset, 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+/* Primary action bar */
+.action-bar {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 48px;
+  padding: 10px 12px;
+  font-weight: 600;
+  font-size: 0.94rem;
+  border-radius: 14px;
+  border: 1px solid var(--case-edge);
+  background: var(--surface);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.power-btn[aria-pressed="true"] {
+  background: var(--dial-bg);
+  color: var(--dial-warm);
+  border-color: var(--dial-bg);
+}
+
+.compose-btn {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+
+/* Non-shifting Toast */
+.toast {
+  position: fixed;
+  bottom: max(20px, env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--dial-bg);
+  color: var(--dial-ink);
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+  pointer-events: none;
+  z-index: 40;
+  max-width: min(90vw, 24rem);
+  text-align: center;
+  transition: opacity 200ms ease;
+}
+.toast[hidden] { display: none; }
+
+/* Dialogs */
+dialog {
+  color: var(--ink);
+  width: min(92vw, 28rem);
+  max-height: 86dvh;
+  overflow: auto;
+  border: 1px solid var(--case-edge);
+  border-radius: 20px;
+  background: var(--surface);
+  padding: 20px;
+  box-shadow: 0 20px 50px rgba(24, 28, 24, 0.22);
+}
+
+dialog::backdrop {
+  background: rgba(30, 34, 30, 0.45);
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.dialog-head h2 { margin: 0; font-size: 1.2rem; }
+.dialog-head button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-size: 1.35rem;
+  line-height: 1;
+  background: var(--bg);
+}
+
+.dialog-lead {
+  margin: 0 0 14px;
+  font-size: 0.92rem;
+  color: var(--muted);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 14px;
+}
+
+.label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.field label { font-size: 0.88rem; font-weight: 600; }
+.field small { font-size: 0.8rem; color: var(--muted); font-family: var(--mono); }
+
+.field input[type="number"],
+.field input[type="text"],
+.field textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--case-edge);
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 1rem;
+}
+
+.field textarea { resize: vertical; min-height: 4.8rem; }
+.share-url { font-family: var(--mono); font-size: 0.85rem !important; background: var(--bg) !important; }
+
+.freq-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.freq-input-row input {
+  flex: 1 1 5rem;
+  min-width: 0;
+  max-width: 7.2rem;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.unit-tag {
+  font-family: var(--mono);
+  font-size: 0.9rem;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.inline-btn {
+  margin-inline-start: auto;
+  background: var(--bg);
+  border: 1px solid var(--case-edge);
+  font-size: 0.86rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+  padding: 8px 12px;
+}
+
+.field-note {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.compose-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.compose-actions .primary-btn {
+  grid-column: 1 / -1;
+}
+
+.compose-actions:has(#nativeShareBtn[hidden]) #testTuneBtn {
+  grid-column: 1 / -1;
+}
+
+.primary-btn {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.secondary-btn {
+  background: var(--bg);
+  border: 1px solid var(--case-edge);
+  font-weight: 600;
+}
+
+.compose-actions #nativeShareBtn[hidden] { display: none; }
+.compose-actions .primary-btn:only-child,
+.compose-actions:has(#nativeShareBtn[hidden]) .primary-btn {
+  grid-column: 1 / -1;
+}
+
+.compose-foot {
+  margin-top: 12px;
+  display: flex;
+  justify-content: center;
+}
+
+.link-btn {
+  background: transparent;
+  color: var(--muted);
+  text-decoration: underline;
+  font-size: 0.88rem;
+}
+
+/* Help dialog sections */
+.help-section p { margin: 0 0 0.75rem; font-size: 0.94rem; }
+.help-prefs {
+  margin: 1rem 0 1.25rem;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.help-prefs h3 { margin: 0 0 10px; font-size: 0.96rem; }
+.pref-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.volume-wrap { display: flex; align-items: center; gap: 8px; flex: 1; max-width: 12rem; }
+.volume-wrap input { flex: 1; accent-color: var(--accent); min-height: 36px; }
+.pref-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+  margin-bottom: 6px;
+}
+.pref-check input { width: 18px; height: 18px; accent-color: var(--accent); }
+
+h3 { margin: 1rem 0 0.25rem; font-size: 0.98rem; }
+p { margin-top: 0.25rem; }
+
+#offline {
+  display: block;
+  margin-top: 1rem;
+  text-align: center;
+  text-decoration: none;
+  background: var(--bg);
+  border: 1px solid var(--case-edge);
+  overflow-wrap: anywhere;
+}
+
+#update[hidden] { display: none; }
+#update { max-width: 100%; padding: 8px 12px; border-radius: 12px; background: var(--bg); border: 1px solid var(--case-edge); overflow-wrap: anywhere; }
+#updateStatus:not(:empty) { display: block; margin-block: 6px; font-size: 0.92rem; }
+
+/* Version history */
+#versions { margin-block: 1rem; border-block: 1px solid var(--line); overflow-wrap: anywhere; }
+#versions summary { display: list-item; margin: 0; padding-block: 12px; min-height: 46px; font-weight: 600; color: var(--accent); cursor: pointer; }
+#versions[open] { padding-bottom: 10px; }
+#versions p { margin: 6px 0 12px; font-size: 0.92rem; line-height: 1.5; }
+.current-version { font-weight: 600; }
+#pastVersions { list-style: none; padding: 0; margin: 0; }
+#pastVersions li { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#pastVersions time { display: block; font-weight: 400; font-size: 0.85rem; color: var(--muted); }
+#pastVersions a, #allVersions { display: flex; align-items: center; justify-content: center; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--case-edge); text-decoration: none; padding: 8px 12px; border-radius: 12px; min-width: 48px; min-height: 44px; text-align: center; touch-action: manipulation; }
+#pastVersions span { display: flex; flex-wrap: wrap; gap: 6px; flex: 2 0 max-content; max-width: 100%; }
+#pastVersions a { flex: 1 0 auto; min-width: 4rem; max-width: 100%; overflow-wrap: break-word; }
+#allVersions { width: 100%; margin-top: 4px; cursor: pointer; }
+#versions [hidden] { display: none; }
+
+footer {
+  border-top: 1px solid var(--line);
+  margin-top: 1.4rem;
+  padding-top: 1rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.footer-links { display: flex; flex-direction: column; align-items: flex-start; gap: 0.15rem; }
+.footer-links a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Responsive horizontal tabletop radio on wide screens & mobile landscape */
+@media (min-width: 720px) {
+  body { justify-content: center; }
+  .shell { width: min(100%, 48rem); flex: 0 0 auto; }
+  .radio-body {
+    grid-template-columns: 1.18fr 0.82fr;
+    align-items: stretch;
+    gap: 22px;
+    padding: 24px;
+    flex: 0 0 auto;
+  }
+  .control-deck {
+    border-inline-start: 1px solid var(--case-edge);
+    padding-inline-start: 22px;
+  }
+  .tuning-knob {
+    width: 176px;
+    height: 176px;
+  }
+  .action-bar {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-height: 480px) and (min-width: 560px) {
+  .shell { width: min(100%, 46rem); flex: 0 0 auto; gap: 8px; }
+  .radio-body {
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 14px;
+    padding: 12px 16px;
+    border-radius: 20px;
+  }
+  .control-deck {
+    border-inline-start: 1px solid var(--case-edge);
+    padding-inline-start: 14px;
+    gap: 10px;
+  }
+  .dial-window { padding: 8px 12px; }
+  .freq-readout { font-size: 2rem; }
+  .scale-viewport { height: 38px; }
+  .speaker-panel { padding: 8px 12px; gap: 6px; }
+  .note-window { min-height: 3.6rem; }
+  .tuning-knob { width: 128px; height: 128px; }
+  .action-bar { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .action-btn { min-height: 44px; padding: 6px 10px; font-size: 0.86rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+  <div id="crashBanner" class="crash-banner" role="alert" hidden>
+    <span data-text="errorFallback">Something went wrong.</span>
+    <button id="crashReset" type="button" data-text="errorReset">Reset &amp; reload</button>
+  </div>
+
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand-group">
+        <strong id="appTitle" data-text="appName">Pocket Radio</strong>
+        <span class="meta-line" dir="ltr"><small id="version"></small><span class="meta-sep"> · Beta</span><span class="meta-author"> by TaiOne</span></span>
+      </div>
+      <div class="topbar-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <section class="radio-body" aria-label="FM Radio">
+      <!-- Left / Top Deck: Dial Window + Speaker/Note Plate -->
+      <div class="display-deck">
+        <div class="dial-window" id="dialWindow" dir="ltr">
+          <div class="dial-top">
+            <span class="band-label">FM · MHz</span>
+            <div class="signal-cluster">
+              <span class="lock-lamp" id="lockLamp" aria-hidden="true"></span>
+              <svg class="signal-bars" id="signalBars" viewBox="0 0 34 16" aria-hidden="true">
+                <rect x="0" y="12" width="4" height="4" rx="1" data-bar="1"></rect>
+                <rect x="7" y="9" width="4" height="7" rx="1" data-bar="2"></rect>
+                <rect x="14" y="6" width="4" height="10" rx="1" data-bar="3"></rect>
+                <rect x="21" y="3" width="4" height="13" rx="1" data-bar="4"></rect>
+                <rect x="28" y="0" width="4" height="16" rx="1" data-bar="5"></rect>
+              </svg>
+            </div>
+          </div>
+
+          <div class="freq-row">
+            <output id="freqReadout" class="freq-readout" aria-live="off">88.9</output>
+            <span class="freq-unit">MHz</span>
+          </div>
+
+          <div class="scale-viewport" id="scaleViewport">
+            <svg class="scale-track" id="scaleTrack" height="42" aria-hidden="true"></svg>
+            <div class="scale-needle" aria-hidden="true"></div>
+          </div>
+
+          <div class="dial-status" id="dialStatus" role="status" aria-live="polite"></div>
+        </div>
+
+        <div class="speaker-panel" id="speakerPanel">
+          <div class="speaker-grille" aria-hidden="true"></div>
+          <div class="note-window" id="noteWindow" data-state="static">
+            <div class="note-meta" id="noteMeta"></div>
+            <p class="note-text" id="noteText"></p>
+            <div class="note-static-veil" id="noteVeil" aria-hidden="true">
+              <span class="static-line"></span>
+              <span class="static-line short"></span>
+              <span class="static-line"></span>
+            </div>
+          </div>
+          <div class="note-hint" id="noteHint"></div>
+        </div>
+      </div>
+
+      <!-- Right / Bottom Deck: Rotary Knob + Primary Controls -->
+      <div class="control-deck">
+        <div class="knob-row" dir="ltr">
+          <button id="stepDown" class="step-btn" type="button" aria-label="-0.1 MHz">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="6" y1="12" x2="18" y2="12"></line>
+            </svg>
+          </button>
+
+          <div class="knob-stage">
+            <div
+              id="tuningKnob"
+              class="tuning-knob"
+              role="slider"
+              tabindex="0"
+              aria-label="FM tuning dial"
+              aria-valuemin="87.5"
+              aria-valuemax="108.0"
+              aria-valuenow="88.9"
+            >
+              <svg class="knob-knurl" viewBox="0 0 200 200" aria-hidden="true" id="knobKnurl"></svg>
+              <div class="knob-cap" id="knobCap">
+                <span class="knob-marker" aria-hidden="true"></span>
+                <span class="knob-dimple" aria-hidden="true"></span>
+              </div>
+            </div>
+          </div>
+
+          <button id="stepUp" class="step-btn" type="button" aria-label="+0.1 MHz">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="12" y1="6" x2="12" y2="18"></line>
+              <line x1="6" y1="12" x2="18" y2="12"></line>
+            </svg>
+          </button>
+        </div>
+
+        <div class="action-bar">
+          <button id="powerBtn" class="action-btn power-btn" type="button" aria-pressed="false">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3v8"></path>
+              <path d="M6.6 6.6a8 8 0 1 0 10.8 0"></path>
+            </svg>
+            <span id="powerLabel" data-text="powerOn">Sound on</span>
+          </button>
+
+          <button id="composeBtn" class="action-btn compose-btn" type="button" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 20h9"></path>
+              <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+            </svg>
+            <span data-text="composeBtn">Hide a note</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Composer & Share Dialog (R053: primary-page share/create flow) -->
+  <dialog id="composeDialog" aria-labelledby="composeTitle">
+    <form method="dialog" class="dialog-head">
+      <h2 id="composeTitle" data-text="composeTitle">Hide a note</h2>
+      <button id="composeClose" type="submit" aria-label="Close">×</button>
+    </form>
+
+    <div class="compose-body">
+      <p class="dialog-lead" data-text="composeLead"></p>
+
+      <div class="field">
+        <label for="composeFreq" data-text="freqLabel">Frequency (87.5–108.0 MHz)</label>
+        <div class="freq-input-row" dir="ltr">
+          <input id="composeFreq" type="number" min="87.5" max="108.0" step="0.1" inputmode="decimal" value="94.3">
+          <span class="unit-tag">MHz</span>
+          <button id="useCurrentFreq" type="button" class="inline-btn" data-text="useCurrent">Use dial</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="label-row">
+          <label for="composeMsg" data-text="msgLabel">Short note</label>
+          <small id="msgCount" dir="ltr">0 / 200</small>
+        </div>
+        <textarea id="composeMsg" rows="3" maxlength="200" placeholder=""></textarea>
+      </div>
+
+      <div class="field">
+        <div class="label-row">
+          <label for="composeHint" data-text="hintLabel">Clue (optional)</label>
+          <small id="hintCount" dir="ltr">0 / 60</small>
+        </div>
+        <input id="composeHint" type="text" maxlength="60" placeholder="">
+      </div>
+
+      <div class="field">
+        <label for="shareUrl" data-text="linkLabel">Generated link</label>
+        <input id="shareUrl" class="share-url" type="text" readonly dir="ltr">
+        <p class="field-note" data-text="privacyNote"></p>
+      </div>
+
+      <div class="compose-actions">
+        <button id="copyLinkBtn" type="button" class="primary-btn" data-text="copyLink">Copy link</button>
+        <button id="nativeShareBtn" type="button" class="secondary-btn" data-text="shareBtn" hidden>Share</button>
+        <button id="testTuneBtn" type="button" class="secondary-btn" data-text="testTune">Load &amp; tune</button>
+      </div>
+
+      <div class="compose-foot">
+        <button id="demoResetBtn" type="button" class="link-btn" data-text="resetDemo">Return to demo signal</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Help Dialog (Preferences, Updates, Offline, History, Author, Feedback) -->
+  <dialog id="helpDialog" aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" type="submit" aria-label="Close">×</button>
+    </form>
+
+    <div class="help-section">
+      <p data-text="helpHow"></p>
+      <p data-text="helpAudio"></p>
+      <p data-text="helpHash"></p>
+    </div>
+
+    <div class="help-prefs">
+      <h3 data-text="prefsTitle">Preferences</h3>
+      <div class="pref-row">
+        <label for="volumeRange" data-text="volumeLabel">Volume</label>
+        <div class="volume-wrap" dir="ltr">
+          <input id="volumeRange" type="range" min="0" max="100" step="1" value="72">
+          <span id="volumeVal" class="tabular">72%</span>
+        </div>
+      </div>
+      <label class="pref-check">
+        <input id="detentToggle" type="checkbox" checked>
+        <span data-text="detentLabel">Dial click feedback</span>
+      </label>
+      <button id="clearPrefsBtn" type="button" class="inline-btn" data-text="clearPrefs">Reset preferences</button>
+    </div>
+
+    <p data-text="fixedVersion"></p>
+
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">Explore other apps by TaiOne ↗</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=pocket-radio&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+      </div>
+    </footer>
+  </dialog>
+<script>
+const RELEASE = 'v001';
+</script>
+<script>
+'use strict';
+
+const messages = {
+  "en": {
+    "name": "English",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "language": "Language",
+    "auto": "Automatic",
+    "help": "Help",
+    "close": "Close",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "feedback": "Report issue / suggestion / wish",
+    "clear": "Clear",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online.",
+    "appName": "Pocket Radio",
+    "moreApps": "Explore other apps by TaiOne ↗",
+    "powerOn": "Sound on",
+    "powerOff": "Sound off",
+    "composeBtn": "Hide a note",
+    "composeTitle": "Hide a note on FM",
+    "composeLead": "Choose a frequency and a short note. The note stays only inside the link hash.",
+    "freqLabel": "Frequency (87.5–108.0 MHz)",
+    "useCurrent": "Use dial",
+    "msgLabel": "Short note",
+    "msgPlaceholder": "Write something brief for whoever finds this frequency.",
+    "hintLabel": "Clue (optional)",
+    "hintPlaceholder": "e.g. A date or shared memory",
+    "linkLabel": "Shareable link",
+    "privacyNote": "Stored only in the URL hash — never uploaded. Anyone with the link can decode it locally.",
+    "copyLink": "Copy link",
+    "shareBtn": "Share",
+    "testTune": "Load & tune",
+    "resetDemo": "Return to demo signal",
+    "linkCopied": "Link copied.",
+    "copyFailed": "Copy failed. Select the link field manually.",
+    "invalidFreq": "Enter a frequency between 87.5 and 108.0 MHz.",
+    "emptyMsg": "Write a short note before copying.",
+    "loadedTest": "Hidden signal loaded. Turn the dial to find it.",
+    "loadedDemo": "Demo signal restored (94.3 MHz).",
+    "statusMuted": "Sound off · turn the dial or tap Sound on",
+    "statusStatic": "FM static",
+    "statusNear": "Signal nearby",
+    "statusLocked": "Tuned",
+    "demoMeta": "Demo signal · 94.3 MHz",
+    "secretMeta": "Hidden signal",
+    "tunedMeta": "Signal locked",
+    "demoText": "Quiet calibration signal. Write your own short note and frequency to share a link.",
+    "demoHint": "Try turning the dial to 94.3 MHz.",
+    "secretHintPrefix": "Clue:",
+    "secretHintDefault": "Tune slowly between 87.5 and 108.0 MHz.",
+    "invalidHashHint": "The link fragment could not be read. Showing the demo signal.",
+    "audioBlocked": "Audio was blocked by the browser. Tap Sound on to retry.",
+    "audioUnavailable": "WebAudio is unavailable in this browser. Visual tuning still works.",
+    "helpHow": "Turn the rotary knob, drag the frequency scale, scroll, or use the − / + buttons (or arrow keys) to sweep 87.5–108.0 MHz. When you approach a hidden frequency, the analog static softens into a warm chord and the note clears.",
+    "helpAudio": "Audio synthesizes live with WebAudio (no audio files downloaded). On phones, silent mode, screen lock, or switching apps pauses sound automatically.",
+    "helpHash": "Share links place the frequency and note solely inside the URL hash (#r=…). Nothing is sent to a server or counted in analytics. Anyone with the link can decode it locally, so avoid secrets.",
+    "prefsTitle": "Preferences",
+    "volumeLabel": "Volume",
+    "detentLabel": "Dial click feedback",
+    "clearPrefs": "Reset preferences",
+    "prefsReset": "Preferences reset.",
+    "errorFallback": "Something went wrong. Reset settings and reload.",
+    "errorReset": "Reset & reload"
+  },
+  "zh-TW": {
+    "name": "繁體中文",
+    "pastTitle": "歷史版本",
+    "pastCurrent": "目前版本",
+    "pastHint": "開啟舊版會另開分頁，版本固定、設定分開保存，不影響目前版本。也可下載單檔 HTML。",
+    "openPast": "開啟",
+    "savePast": "下載",
+    "pastAll": "顯示全部版本",
+    "pastLoading": "載入中…",
+    "pastEmpty": "目前沒有可用的舊版。",
+    "pastUnavailable": "無法載入。請確認網路連線後重新展開歷史版本。",
+    "language": "語言",
+    "auto": "自動偵測",
+    "help": "使用說明",
+    "close": "關閉",
+    "installApple": "在 Safari 點「分享」→「加入主畫面」→「加入」。",
+    "installAndroid": "在 Chrome 點「⋮」，選擇「安裝」或「加到主畫面」，再依畫面提示操作。",
+    "download": "下載離線版 HTML",
+    "browserUpdates": "連網開啟或重新載入時，瀏覽器會自動檢查並套用新版。",
+    "updates": "主畫面版只在你按「檢查更新並安裝」時更新，下次開啟時生效。",
+    "downloadHelp": "另存目前版本為離線 HTML。下載不會更新主畫面版。要用新版，請更新後再下載。",
+    "fixedVersion": "離線 HTML 即使連網也不會自動更新。想用新版時，請重新下載。",
+    "author": "TaiOne，諧音「臺灣」。希望你喜歡這些小工具，也因此多喜歡臺灣一點。",
+    "feedback": "回報問題／建議／敲碗",
+    "clear": "清除",
+    "checkUpdate": "檢查更新並安裝",
+    "checking": "檢查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下載，下次開啟時生效。",
+    "updateFailed": "更新失敗，請確認連線後再試。",
+    "appName": "掌心老收音機",
+    "moreApps": "查看 TaiOne 的其他應用程式 ↗",
+    "powerOn": "開啟聲音",
+    "powerOff": "靜音",
+    "composeBtn": "藏一段話",
+    "composeTitle": "在頻率裡藏一段話",
+    "composeLead": "選一個有意義的頻率與短句。文字只會留在網址 # 後面，不會上傳伺服器。",
+    "freqLabel": "目標頻率（87.5–108.0 MHz）",
+    "useCurrent": "用目前刻度",
+    "msgLabel": "短句內容",
+    "msgPlaceholder": "寫一句只有調對頻率的人才會看見的話。",
+    "hintLabel": "提示（選填）",
+    "hintPlaceholder": "例如：第一次見面的月份與日期",
+    "linkLabel": "產生網址",
+    "privacyNote": "僅編碼在 URL hash（#）內，不會上傳。但任何拿到網址的人都能在本機解開，請勿放機密。",
+    "copyLink": "複製網址",
+    "shareBtn": "分享",
+    "testTune": "載入並試轉",
+    "resetDemo": "回到示範頻段",
+    "linkCopied": "已複製網址。",
+    "copyFailed": "無法自動複製，請直接選取上方網址。",
+    "invalidFreq": "請輸入 87.5 到 108.0 之間的頻率。",
+    "emptyMsg": "請先輸入短句內容。",
+    "loadedTest": "已載入暗訊，轉動旋鈕找找看。",
+    "loadedDemo": "已回到示範頻段（94.3 MHz）。",
+    "statusMuted": "聲音關閉中 · 可按「開啟聲音」或直接轉動旋鈕",
+    "statusStatic": "調頻雜訊",
+    "statusNear": "接近訊號",
+    "statusLocked": "已鎖定",
+    "demoMeta": "示範訊號 · 94.3 MHz",
+    "secretMeta": "暗訊接收中",
+    "tunedMeta": "訊號已清晰",
+    "demoText": "靜音校準訊號。寫下你的短句與專屬頻率，生成網址寄給對方。",
+    "demoHint": "試著轉動旋鈕到 94.3 MHz。",
+    "secretHintPrefix": "線索：",
+    "secretHintDefault": "在 87.5 至 108.0 MHz 間慢慢轉動。",
+    "invalidHashHint": "這段網址暗訊無法解析，目前改顯示示範訊號。",
+    "audioBlocked": "瀏覽器擋下了自動發聲，請點一下「開啟聲音」。",
+    "audioUnavailable": "此瀏覽器不支援 WebAudio，仍可用視覺刻度操作。",
+    "helpHow": "轉動下方金屬旋鈕、拖曳刻度尺、使用滾輪或 − / + 按鍵（桌機也可用方向鍵），在 87.5–108.0 MHz 之間調頻。接近目標頻率時，類比雜訊會逐漸收斂成溫暖和弦，藏在頻率裡的文字也會跟著變清晰。",
+    "helpAudio": "所有類比白噪、底噪、嘯叫與和弦皆由 WebAudio 即時合成，零音檔下載。在手機上，靜音鍵、鎖屏或切換 App 會暫停聲音。",
+    "helpHash": "分享網址會把頻率與文字放進 URL hash（#r=…），不會送到任何伺服器，也不會進入瀏覽統計。拿到網址的人都能在本機還原文字，請勿填入密碼或個資。",
+    "prefsTitle": "偏好設定",
+    "volumeLabel": "音量",
+    "detentLabel": "旋鈕刻度咔嗒聲",
+    "clearPrefs": "重設偏好",
+    "prefsReset": "已重設偏好。",
+    "errorFallback": "畫面發生未預期的錯誤，可重設設定後重新載入。",
+    "errorReset": "重設並重載"
+  },
+  "zh-CN": {
+    "name": "简体中文",
+    "pastTitle": "历史版本",
+    "pastCurrent": "当前版本",
+    "pastHint": "旧版会在新标签页中打开，版本固定，设置单独保存，不影响当前版本。也可下载单个 HTML 文件。",
+    "openPast": "打开",
+    "savePast": "下载",
+    "pastAll": "显示全部版本",
+    "pastLoading": "正在加载…",
+    "pastEmpty": "暂无可用的旧版。",
+    "pastUnavailable": "加载失败。请联网后重新展开历史版本。",
+    "language": "语言",
+    "auto": "自动检测",
+    "help": "使用说明",
+    "close": "关闭",
+    "installApple": "在 Safari 中点“分享”→“添加到主屏幕”→“添加”。",
+    "installAndroid": "在 Chrome 中点按“⋮”，选择“安装”或“添加到主屏幕”，再按提示操作。",
+    "download": "下载离线版 HTML",
+    "browserUpdates": "浏览器每次打开时自动检查并更新。",
+    "updates": "主屏幕版仅在你点击“检查更新并安装”时更新，下次打开时生效。",
+    "downloadHelp": "将当前版本另存为离线 HTML。下载不会更新已安装的应用。更新后请重新下载。",
+    "fixedVersion": "离线 HTML 即使联网也不会自动更新。想用新版时，请重新下载。",
+    "author": "TaiOne，谐音“台湾”。希望你喜欢这些小工具，也因此多喜欢台湾一点。",
+    "feedback": "反馈问题／建议／许愿",
+    "clear": "清除",
+    "checkUpdate": "检查更新并安装",
+    "checking": "检查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下载，下次打开时生效。",
+    "updateFailed": "更新失败，请检查网络后重试。",
+    "appName": "掌心老收音机",
+    "moreApps": "查看 TaiOne 的其他应用 ↗",
+    "powerOn": "开启声音",
+    "powerOff": "静音",
+    "composeBtn": "藏一段话",
+    "composeTitle": "在频率里藏一段话",
+    "composeLead": "选一个有意义的频率和短句。文字只留在网址 # 后面，不会上传服务器。",
+    "freqLabel": "目标频率（87.5–108.0 MHz）",
+    "useCurrent": "用当前刻度",
+    "msgLabel": "短句内容",
+    "msgPlaceholder": "写一句只有调对频率的人才会看见的话。",
+    "hintLabel": "提示（选填）",
+    "hintPlaceholder": "例如：纪念日或一个数字线索",
+    "linkLabel": "生成网址",
+    "privacyNote": "仅编码在 URL hash（#）内，不会上传。拿到网址的人都能在本机解码，请勿放机密。",
+    "copyLink": "复制网址",
+    "shareBtn": "分享",
+    "testTune": "载入并试转",
+    "resetDemo": "回到示范频段",
+    "linkCopied": "已复制网址。",
+    "copyFailed": "无法自动复制，请直接选取上方网址。",
+    "invalidFreq": "请输入 87.5 到 108.0 之间的频率。",
+    "emptyMsg": "请先输入短句内容。",
+    "loadedTest": "已载入暗讯，转动旋钮找找看。",
+    "loadedDemo": "已回到示范频段（94.3 MHz）。",
+    "statusMuted": "声音关闭中 · 可点“开启声音”或转动旋钮",
+    "statusStatic": "调频杂音",
+    "statusNear": "接近信号",
+    "statusLocked": "已锁定",
+    "demoMeta": "示范信号 · 94.3 MHz",
+    "secretMeta": "暗讯接收中",
+    "tunedMeta": "信号已清晰",
+    "demoText": "静音校准信号。写下你的短句与专属频率，生成网址寄给对方。",
+    "demoHint": "试着转动旋钮到 94.3 MHz。",
+    "secretHintPrefix": "线索：",
+    "secretHintDefault": "在 87.5 至 108.0 MHz 间慢慢转动。",
+    "invalidHashHint": "这段网址暗讯无法解析，当前改显示示范信号。",
+    "audioBlocked": "浏览器阻止了自动发声，请点一下“开启声音”。",
+    "audioUnavailable": "此浏览器不支持 WebAudio，仍可用视觉刻度操作。",
+    "helpHow": "转动旋钮、拖动刻度尺、使用滚轮或 − / + 按键（桌面端可用方向键）在 87.5–108.0 MHz 间调频。接近目标频率时，噪声收敛成温暖和弦，隐藏的短句也会渐渐清晰。",
+    "helpAudio": "所有模拟白噪、底噪、啸叫与和弦均由 WebAudio 实时合成。在手机上，静音键、锁屏或切换应用会自动暂停声音。",
+    "helpHash": "分享网址将频率和文字放入 URL hash（#r=…），不会上传服务器，也不计入统计。请勿放入密码或隐私信息。",
+    "prefsTitle": "偏好设置",
+    "volumeLabel": "音量",
+    "detentLabel": "旋钮刻度轻响",
+    "clearPrefs": "重置偏好",
+    "prefsReset": "已重置偏好。",
+    "errorFallback": "页面发生意外错误，可重置设置后重新加载。",
+    "errorReset": "重置并重载"
+  },
+  "ja": {
+    "name": "日本語",
+    "pastTitle": "バージョン履歴",
+    "pastCurrent": "現在のバージョン",
+    "pastHint": "旧版は別のタブで開きます。自動更新はなく、設定は別に保存されます。現在の版には影響しません。HTML ファイルもダウンロードできます。",
+    "openPast": "開く",
+    "savePast": "ダウンロード",
+    "pastAll": "すべてのバージョンを表示",
+    "pastLoading": "読み込み中…",
+    "pastEmpty": "利用できる旧版はありません。",
+    "pastUnavailable": "接続を確認して履歴を開き直してください。",
+    "language": "言語",
+    "auto": "自動",
+    "help": "使い方",
+    "close": "閉じる",
+    "installApple": "Safari で「共有」→「ホーム画面に追加」→「追加」。",
+    "installAndroid": "Chrome で「⋮」をタップし、「インストール」または「ホーム画面に追加」を選んで画面の指示に従います。",
+    "download": "オフライン版 HTML を保存",
+    "browserUpdates": "ブラウザでは開くたびに更新を確認します。",
+    "updates": "インストール版は「更新を確認してインストール」を押したときだけ更新され、次回起動時に反映されます。",
+    "downloadHelp": "現在の版をオフライン用 HTML として保存します。インストール版は更新されません。更新後に再度ダウンロードしてください。",
+    "fixedVersion": "HTML ファイルはオンラインでも自動更新されません。新版を使うには再度ダウンロードしてください。",
+    "author": "TaiOne は「台湾」と響きが似ています。この小さなツールを気に入って、台湾のことも少し好きになってくれたらうれしいです。",
+    "feedback": "不具合報告・ご提案・リクエスト",
+    "clear": "クリア",
+    "checkUpdate": "更新を確認してインストール",
+    "checking": "確認中…",
+    "latest": "最新のバージョンです。",
+    "updated": "次回起動時に新しいバージョンが適用されます。",
+    "updateFailed": "更新できませんでした。接続を確認して再試行してください。",
+    "appName": "ポケットラジオ",
+    "moreApps": "TaiOne の他のアプリ ↗",
+    "powerOn": "音を出す",
+    "powerOff": "消音",
+    "composeBtn": "言葉を残す",
+    "composeTitle": "周波数に言葉を残す",
+    "composeLead": "周波数と短い言葉を選ぶと、URL の # の後ろだけに保存されます。",
+    "freqLabel": "周波数 (87.5–108.0 MHz)",
+    "useCurrent": "現在の値",
+    "msgLabel": "短いメッセージ",
+    "msgPlaceholder": "この周波数を見つけた人への一言。",
+    "hintLabel": "ヒント (任意)",
+    "hintPlaceholder": "例: 記念日など",
+    "linkLabel": "共有リンク",
+    "privacyNote": "URL の # 内にのみ保存され、送信されません。リンクを持つ人は復元できます。",
+    "copyLink": "リンクをコピー",
+    "shareBtn": "共有",
+    "testTune": "読み込んで試す",
+    "resetDemo": "デモ信号に戻す",
+    "linkCopied": "コピーしました。",
+    "copyFailed": "リンクを手動で選択してください。",
+    "invalidFreq": "87.5〜108.0 MHz を入力してください。",
+    "emptyMsg": "短いメッセージを入力してください。",
+    "loadedTest": "読み込みました。ダイヤルを回して探してください。",
+    "loadedDemo": "デモ信号に戻しました (94.3 MHz)。",
+    "statusMuted": "消音中 · 音を出すを押してください",
+    "statusStatic": "ノイズ",
+    "statusNear": "信号付近",
+    "statusLocked": "同調中",
+    "demoMeta": "デモ信号 · 94.3 MHz",
+    "secretMeta": "信号を受信中",
+    "tunedMeta": "同調完了",
+    "demoText": "静かな校正信号です。周波数と言葉を決めてリンクを作れます。",
+    "demoHint": "94.3 MHz に合わせてみてください。",
+    "secretHintPrefix": "ヒント:",
+    "secretHintDefault": "87.5〜108.0 MHz の間をゆっくり回してください。",
+    "invalidHashHint": "リンクを読み取れないため、デモ信号を表示しています。",
+    "audioBlocked": "「音を出す」を押して再生してください。",
+    "audioUnavailable": "このブラウザでは音声を利用できません。",
+    "helpHow": "ダイヤルを回すか目盛りをドラッグ、または − / + ボタンや矢印キーで 87.5–108.0 MHz を選局します。近づくとノイズが和音に変わり文字が現れます。",
+    "helpAudio": "音はすべて WebAudio で即時合成します。消音モード、ロック画面、アプリ切替で停止します。",
+    "helpHash": "データは URL ハッシュ (#r=…) のみに置かれ、サーバーへは送られません。機密情報は避けてください。",
+    "prefsTitle": "設定",
+    "volumeLabel": "音量",
+    "detentLabel": "ダイヤルのクリック音",
+    "clearPrefs": "設定をリセット",
+    "prefsReset": "設定をリセットしました。",
+    "errorFallback": "問題が発生しました。",
+    "errorReset": "リセットして再読込"
+  },
+  "ko": {
+    "name": "한국어",
+    "pastTitle": "버전 기록",
+    "pastCurrent": "현재 버전",
+    "pastHint": "이전 버전은 새 탭에서 열리며 자동으로 업데이트되지 않습니다. 설정은 별도로 저장되며 현재 버전에는 영향을 주지 않습니다. HTML 파일도 받을 수 있습니다.",
+    "openPast": "열기",
+    "savePast": "다운로드",
+    "pastAll": "모든 버전 표시",
+    "pastLoading": "불러오는 중…",
+    "pastEmpty": "사용 가능한 이전 버전이 없습니다.",
+    "pastUnavailable": "인터넷 연결을 확인하고 버전 기록을 다시 여세요.",
+    "language": "언어",
+    "auto": "자동",
+    "help": "도움말",
+    "close": "닫기",
+    "installApple": "Safari에서 공유 → 홈 화면에 추가 → 추가를 탭하세요.",
+    "installAndroid": "Chrome에서 ⋮ 메뉴를 열고 설치 또는 홈 화면에 추가를 선택한 다음 화면 안내를 따르세요.",
+    "download": "오프라인 HTML 다운로드",
+    "browserUpdates": "브라우저에서는 열 때마다 업데이트를 확인합니다.",
+    "updates": "설치된 앱은 ‘업데이트 확인 및 설치’를 누를 때만 업데이트됩니다. 다음 실행부터 적용됩니다.",
+    "downloadHelp": "현재 버전을 오프라인 HTML로 저장합니다. 설치된 앱은 업데이트되지 않습니다. 업데이트 후 다시 다운로드하세요.",
+    "fixedVersion": "HTML 파일은 인터넷에 연결해도 자동으로 업데이트되지 않습니다. 새 버전은 다시 다운로드하세요.",
+    "author": "TaiOne은 대만의 영어 이름인 Taiwan과 발음이 비슷해요. 이 작은 도구들이 마음에 드셨다면 대만도 조금 더 좋아해 주시면 좋겠어요.",
+    "feedback": "문제 신고 / 제안 / 새 앱 요청",
+    "clear": "초기화",
+    "checkUpdate": "업데이트 확인 및 설치",
+    "checking": "확인 중…",
+    "latest": "최신 버전입니다.",
+    "updated": "새 버전은 다음에 열 때 적용됩니다.",
+    "updateFailed": "업데이트에 실패했습니다. 연결을 확인하고 다시 시도하세요.",
+    "appName": "포켓 라디오",
+    "moreApps": "TaiOne의 다른 앱 보기 ↗",
+    "powerOn": "소리 켜기",
+    "powerOff": "소리 끄기",
+    "composeBtn": "메시지 숨기기",
+    "composeTitle": "주파수에 메시지 숨기기",
+    "composeLead": "주파수와 짧은 문장을 고르면 URL 해시(#)에만 저장됩니다.",
+    "freqLabel": "주파수 (87.5–108.0 MHz)",
+    "useCurrent": "현재 값",
+    "msgLabel": "짧은 메시지",
+    "msgPlaceholder": "주파수를 맞춘 사람에게 보낼 한마디.",
+    "hintLabel": "힌트 (선택)",
+    "hintPlaceholder": "예: 기념일 숫자",
+    "linkLabel": "공유 링크",
+    "privacyNote": "URL 해시(#)에만 저장되며 서버로 전송되지 않습니다.",
+    "copyLink": "링크 복사",
+    "shareBtn": "공유",
+    "testTune": "불러와서 맞추기",
+    "resetDemo": "데모 신호로",
+    "linkCopied": "링크를 복사했습니다.",
+    "copyFailed": "링크를 직접 선택해 복사하세요.",
+    "invalidFreq": "87.5–108.0 MHz 사이를 입력하세요.",
+    "emptyMsg": "짧은 메시지를 입력하세요.",
+    "loadedTest": "불러왔습니다. 다이얼을 돌려 찾아보세요.",
+    "loadedDemo": "데모 신호(94.3 MHz)로 돌아갔습니다.",
+    "statusMuted": "음소거 · 소리 켜기를 누르세요",
+    "statusStatic": "잡음",
+    "statusNear": "신호 근처",
+    "statusLocked": "동조됨",
+    "demoMeta": "데모 신호 · 94.3 MHz",
+    "secretMeta": "숨은 신호",
+    "tunedMeta": "수신 완료",
+    "demoText": "조용한 기준 신호입니다. 주파수와 짧은 글을 정해 링크를 공유하세요.",
+    "demoHint": "94.3 MHz로 돌려보세요.",
+    "secretHintPrefix": "힌트:",
+    "secretHintDefault": "87.5~108.0 MHz 사이를 천천히 돌리세요.",
+    "invalidHashHint": "링크를 읽을 수 없어 데모 신호를 표시합니다.",
+    "audioBlocked": "소리 켜기를 눌러 오디오를 활성화하세요.",
+    "audioUnavailable": "WebAudio를 지원하지 않는 브라우저입니다.",
+    "helpHow": "다이얼을 돌리거나 눈금을 드래그하고, − / + 버튼이나 화살표 키로 주파수를 맞춥니다. 가까워지면 잡음이 따뜻한 화음으로 바뀝니다.",
+    "helpAudio": "모든 소리는 WebAudio로 실시간 합성됩니다. 무음, 잠금 화면, 앱 전환 시 멈춥니다.",
+    "helpHash": "데이터는 URL 해시(#r=…)에만 담겨 서버로 보내지지 않습니다.",
+    "prefsTitle": "환경설정",
+    "volumeLabel": "음량",
+    "detentLabel": "다이얼 클릭 소리",
+    "clearPrefs": "설정 초기화",
+    "prefsReset": "설정이 초기화되었습니다.",
+    "errorFallback": "문제가 발생했습니다.",
+    "errorReset": "초기화 및 새로고침"
+  },
+  "es": {
+    "name": "Español",
+    "pastTitle": "Historial de versiones",
+    "pastCurrent": "Versión actual",
+    "pastHint": "Abre una versión fija en otra pestaña con ajustes independientes o descarga el archivo HTML. La versión actual no cambia.",
+    "openPast": "Abrir",
+    "savePast": "Descargar",
+    "pastAll": "Ver todas las versiones",
+    "pastLoading": "Cargando…",
+    "pastEmpty": "No hay versiones anteriores disponibles.",
+    "pastUnavailable": "Comprueba la conexión y vuelve a abrir el historial.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ayuda",
+    "close": "Cerrar",
+    "installApple": "En Safari, toca Compartir → Añadir a pantalla de inicio → Añadir.",
+    "installAndroid": "En Chrome, abre el menú ⋮, elige Instalar o Añadir a la pantalla de inicio y sigue las instrucciones.",
+    "download": "Descargar HTML sin conexión",
+    "browserUpdates": "El navegador busca actualizaciones al abrir la página.",
+    "updates": "Para actualizar la aplicación instalada, pulsa «Buscar e instalar actualizaciones». El cambio se aplicará al volver a abrirla.",
+    "downloadHelp": "Guarda la versión actual como HTML sin conexión. La descarga no actualiza la aplicación instalada. Vuelve a descargar el archivo tras actualizar.",
+    "fixedVersion": "El archivo HTML no se actualiza automáticamente, ni siquiera con conexión. Vuelve a descargarlo para obtener una versión nueva.",
+    "author": "TaiOne suena a Taiwán. Si te gustan estas pequeñas herramientas, espero que también le tomes un poco más de cariño a Taiwán.",
+    "feedback": "Reportar problema / sugerencia / idea",
+    "clear": "Borrar",
+    "checkUpdate": "Buscar e instalar actualizaciones",
+    "checking": "Buscando…",
+    "latest": "Ya tienes la última versión.",
+    "updated": "La actualización se aplicará la próxima vez que abras la aplicación.",
+    "updateFailed": "No se pudo actualizar. Comprueba la conexión y vuelve a intentarlo.",
+    "appName": "Radio de Bolsillo",
+    "moreApps": "Más apps de TaiOne ↗",
+    "powerOn": "Activar sonido",
+    "powerOff": "Silenciar",
+    "composeBtn": "Dejar nota",
+    "composeTitle": "Ocultar nota en FM",
+    "composeLead": "Elige una frecuencia y un texto breve. Solo queda en el fragmento # del enlace.",
+    "freqLabel": "Frecuencia (87.5–108.0 MHz)",
+    "useCurrent": "Usar dial",
+    "msgLabel": "Nota breve",
+    "msgPlaceholder": "Escribe algo para quien sintonice esta frecuencia.",
+    "hintLabel": "Pista (opcional)",
+    "hintPlaceholder": "ej. una fecha",
+    "linkLabel": "Enlace para compartir",
+    "privacyNote": "Solo en el hash de la URL; nunca se sube. Cualquiera con el enlace puede leerlo.",
+    "copyLink": "Copiar enlace",
+    "shareBtn": "Compartir",
+    "testTune": "Cargar y sintonizar",
+    "resetDemo": "Volver a la demo",
+    "linkCopied": "Enlace copiado.",
+    "copyFailed": "Selecciona el enlace manualmente.",
+    "invalidFreq": "Introduce entre 87.5 y 108.0 MHz.",
+    "emptyMsg": "Escribe una nota breve.",
+    "loadedTest": "Nota cargada. Gira el dial para encontrarla.",
+    "loadedDemo": "Señal de prueba (94.3 MHz).",
+    "statusMuted": "Silenciado · toca Activar sonido",
+    "statusStatic": "Estática FM",
+    "statusNear": "Señal cerca",
+    "statusLocked": "Sintonizada",
+    "demoMeta": "Señal demo · 94.3 MHz",
+    "secretMeta": "Señal oculta",
+    "tunedMeta": "Señal nítida",
+    "demoText": "Señal de calibración tranquila. Escribe tu propia nota y frecuencia para compartir.",
+    "demoHint": "Prueba a sintonizar 94.3 MHz.",
+    "secretHintPrefix": "Pista:",
+    "secretHintDefault": "Gira despacio entre 87.5 y 108.0 MHz.",
+    "invalidHashHint": "No se pudo leer el enlace; mostrando señal demo.",
+    "audioBlocked": "Toca Activar sonido para escuchar.",
+    "audioUnavailable": "WebAudio no está disponible en este navegador.",
+    "helpHow": "Gira el dial, arrastra la escala o usa − / + y las flechas para recorrer 87.5–108.0 MHz. Al acercarte, la estática se suaviza en un acorde cálido.",
+    "helpAudio": "El audio se sintetiza en vivo con WebAudio. Se pausa en silencio, pantalla bloqueada o al cambiar de app.",
+    "helpHash": "La frecuencia y la nota viven solo en el fragmento #r=… de la URL, sin enviarse a servidores.",
+    "prefsTitle": "Preferencias",
+    "volumeLabel": "Volumen",
+    "detentLabel": "Clic mecánico del dial",
+    "clearPrefs": "Restablecer",
+    "prefsReset": "Preferencias restablecidas.",
+    "errorFallback": "Algo salió mal.",
+    "errorReset": "Restablecer y recargar"
+  },
+  "pt": {
+    "name": "Português",
+    "pastTitle": "Histórico de versões",
+    "pastCurrent": "Versão atual",
+    "pastHint": "Abra uma versão fixa em outra aba com configurações separadas ou baixe o arquivo HTML. A versão atual não muda.",
+    "openPast": "Abrir",
+    "savePast": "Baixar",
+    "pastAll": "Ver todas as versões",
+    "pastLoading": "Carregando…",
+    "pastEmpty": "Não há versões anteriores disponíveis.",
+    "pastUnavailable": "Confira a conexão e abra o histórico novamente.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ajuda",
+    "close": "Fechar",
+    "installApple": "No Safari, toque em Compartilhar → Adicionar à Tela de Início → Adicionar.",
+    "installAndroid": "No Chrome, abra o menu ⋮, escolha Instalar ou Adicionar à tela inicial e siga as instruções.",
+    "download": "Baixar HTML para uso offline",
+    "browserUpdates": "O navegador procura atualizações ao abrir a página.",
+    "updates": "Para atualizar o aplicativo instalado, toque em “Verificar e instalar atualizações”. A nova versão será usada na próxima abertura.",
+    "downloadHelp": "Salva a versão atual como HTML offline. O download não atualiza o aplicativo instalado. Baixe o arquivo novamente após atualizar.",
+    "fixedVersion": "O arquivo HTML não se atualiza sozinho, mesmo com internet. Baixe-o novamente para obter uma versão mais recente.",
+    "author": "TaiOne soa como Taiwan. Se você gostar destas pequenas ferramentas, espero que goste um pouquinho mais de Taiwan também.",
+    "feedback": "Relatar problema / sugestão / ideia",
+    "clear": "Limpar",
+    "checkUpdate": "Verificar e instalar atualizações",
+    "checking": "Verificando…",
+    "latest": "Você já tem a versão mais recente.",
+    "updated": "A nova versão será aplicada na próxima vez que abrir o app.",
+    "updateFailed": "Falha ao atualizar. Confira a conexão e tente novamente.",
+    "appName": "Rádio de Bolso",
+    "moreApps": "Mais apps de TaiOne ↗",
+    "powerOn": "Ligar som",
+    "powerOff": "Silenciar",
+    "composeBtn": "Esconder nota",
+    "composeTitle": "Esconder nota em FM",
+    "composeLead": "Escolha uma frequência e uma nota curta. Ela fica apenas no # do link.",
+    "freqLabel": "Frequência (87.5–108.0 MHz)",
+    "useCurrent": "Usar dial",
+    "msgLabel": "Nota curta",
+    "msgPlaceholder": "Algo breve para quem achar esta frequência.",
+    "hintLabel": "Dica (opcional)",
+    "hintPlaceholder": "ex. uma data",
+    "linkLabel": "Link para compartilhar",
+    "privacyNote": "Fica apenas no hash da URL; nada é enviado ao servidor.",
+    "copyLink": "Copiar link",
+    "shareBtn": "Compartilhar",
+    "testTune": "Carregar e testar",
+    "resetDemo": "Voltar à demo",
+    "linkCopied": "Link copiado.",
+    "copyFailed": "Selecione o link manualmente.",
+    "invalidFreq": "Digite entre 87.5 e 108.0 MHz.",
+    "emptyMsg": "Escreva uma nota curta.",
+    "loadedTest": "Nota carregada. Gire o botão para encontrar.",
+    "loadedDemo": "Sinal demo (94.3 MHz).",
+    "statusMuted": "Sem som · toque em Ligar som",
+    "statusStatic": "Chiado FM",
+    "statusNear": "Sinal próximo",
+    "statusLocked": "Sintonizado",
+    "demoMeta": "Sinal demo · 94.3 MHz",
+    "secretMeta": "Sinal oculto",
+    "tunedMeta": "Sinal limpo",
+    "demoText": "Sinal de calibração silencioso. Crie sua própria nota e frequência.",
+    "demoHint": "Tente sintonizar em 94.3 MHz.",
+    "secretHintPrefix": "Dica:",
+    "secretHintDefault": "Gire devagar entre 87.5 e 108.0 MHz.",
+    "invalidHashHint": "Não foi possível ler o link; exibindo sinal demo.",
+    "audioBlocked": "Toque em Ligar som para iniciar o áudio.",
+    "audioUnavailable": "WebAudio indisponível neste navegador.",
+    "helpHow": "Gire o botão, arraste a escala ou use − / + e as setas entre 87.5–108.0 MHz.",
+    "helpAudio": "Áudio sintetizado ao vivo via WebAudio. Pausa ao bloquear a tela ou trocar de app.",
+    "helpHash": "Os dados ficam apenas no fragmento #r=… da URL, sem envio a servidores.",
+    "prefsTitle": "Preferências",
+    "volumeLabel": "Volume",
+    "detentLabel": "Clique do botão",
+    "clearPrefs": "Redefinir",
+    "prefsReset": "Preferências redefinidas.",
+    "errorFallback": "Algo deu errado.",
+    "errorReset": "Redefinir e recarregar"
+  },
+  "fr": {
+    "name": "Français",
+    "pastTitle": "Historique des versions",
+    "pastCurrent": "Version actuelle",
+    "pastHint": "Ouvrez une version fixe dans un nouvel onglet avec ses propres réglages ou téléchargez le fichier HTML. La version actuelle reste inchangée.",
+    "openPast": "Ouvrir",
+    "savePast": "Télécharger",
+    "pastAll": "Voir toutes les versions",
+    "pastLoading": "Chargement…",
+    "pastEmpty": "Aucune version antérieure disponible.",
+    "pastUnavailable": "Vérifiez votre connexion et rouvrez l’historique.",
+    "language": "Langue",
+    "auto": "Automatique",
+    "help": "Aide",
+    "close": "Fermer",
+    "installApple": "Dans Safari, touchez Partager → Sur l’écran d’accueil → Ajouter.",
+    "installAndroid": "Dans Chrome, ouvrez le menu ⋮, choisissez Installer ou Ajouter à l’écran d’accueil, puis suivez les instructions.",
+    "download": "Télécharger le fichier HTML hors ligne",
+    "browserUpdates": "Le navigateur recherche les mises à jour à chaque ouverture.",
+    "updates": "Pour mettre à jour l’application installée, choisissez « Rechercher et installer les mises à jour ». La mise à jour prendra effet à la prochaine ouverture.",
+    "downloadHelp": "Enregistre la version actuelle en HTML hors ligne sans mettre à jour l’application installée. Téléchargez à nouveau le fichier après la mise à jour.",
+    "fixedVersion": "Le fichier HTML ne se met jamais à jour automatiquement, même en ligne. Téléchargez-le à nouveau pour obtenir une version plus récente.",
+    "author": "TaiOne se prononce presque comme Taïwan. Si ces petits outils vous plaisent, j’espère qu’ils vous feront aimer Taïwan un peu plus.",
+    "feedback": "Signaler un bug / suggestion / idée",
+    "clear": "Effacer",
+    "checkUpdate": "Rechercher et installer les mises à jour",
+    "checking": "Vérification…",
+    "latest": "La version est à jour.",
+    "updated": "La mise à jour s’appliquera à la prochaine ouverture.",
+    "updateFailed": "Échec de la mise à jour. Vérifiez la connexion et réessayez.",
+    "appName": "Radio de Poche",
+    "moreApps": "Autres apps de TaiOne ↗",
+    "powerOn": "Activer le son",
+    "powerOff": "Couper le son",
+    "composeBtn": "Cacher un mot",
+    "composeTitle": "Cacher un mot sur la bande FM",
+    "composeLead": "Choisissez une fréquence et un court texte. Tout reste dans le # du lien.",
+    "freqLabel": "Fréquence (87.5–108.0 MHz)",
+    "useCurrent": "Prendre le cadran",
+    "msgLabel": "Court message",
+    "msgPlaceholder": "Un mot pour la personne qui trouvera cette fréquence.",
+    "hintLabel": "Indice (optionnel)",
+    "hintPlaceholder": "ex. une date",
+    "linkLabel": "Lien à partager",
+    "privacyNote": "Stocké uniquement dans le hash de l’URL, jamais envoyé.",
+    "copyLink": "Copier le lien",
+    "shareBtn": "Partager",
+    "testTune": "Charger et régler",
+    "resetDemo": "Revenir à la démo",
+    "linkCopied": "Lien copié.",
+    "copyFailed": "Sélectionnez le lien manuellement.",
+    "invalidFreq": "Entrez entre 87.5 et 108.0 MHz.",
+    "emptyMsg": "Écrivez un court message.",
+    "loadedTest": "Signal chargé. Tournez la molette.",
+    "loadedDemo": "Signal démo (94.3 MHz).",
+    "statusMuted": "Son coupé · appuyez sur Activer",
+    "statusStatic": "Grésillement FM",
+    "statusNear": "Signal proche",
+    "statusLocked": "Calé",
+    "demoMeta": "Signal démo · 94.3 MHz",
+    "secretMeta": "Signal caché",
+    "tunedMeta": "Réception claire",
+    "demoText": "Signal de calibrage calme. Choisissez une fréquence et un message à partager.",
+    "demoHint": "Essayez de régler sur 94.3 MHz.",
+    "secretHintPrefix": "Indice :",
+    "secretHintDefault": "Tournez lentement entre 87.5 et 108.0 MHz.",
+    "invalidHashHint": "Lien illisible ; affichage du signal démo.",
+    "audioBlocked": "Appuyez sur Activer le son.",
+    "audioUnavailable": "WebAudio indisponible ici.",
+    "helpHow": "Tournez la molette, glissez sur l’échelle ou utilisez − / + et les flèches entre 87.5 et 108.0 MHz.",
+    "helpAudio": "Le son est synthétisé en direct via WebAudio et se met en pause en arrière-plan.",
+    "helpHash": "Tout reste dans #r=… de l’URL, sans serveur ni suivi.",
+    "prefsTitle": "Préférences",
+    "volumeLabel": "Volume",
+    "detentLabel": "Clic de la molette",
+    "clearPrefs": "Réinitialiser",
+    "prefsReset": "Préférences réinitialisées.",
+    "errorFallback": "Une erreur est survenue.",
+    "errorReset": "Réinitialiser"
+  },
+  "de": {
+    "name": "Deutsch",
+    "pastTitle": "Versionsverlauf",
+    "pastCurrent": "Aktuelle Version",
+    "pastHint": "Öffne eine feste Version mit eigenen Einstellungen in einem neuen Tab oder lade die HTML-Datei herunter. Die aktuelle Version bleibt unverändert.",
+    "openPast": "Öffnen",
+    "savePast": "Herunterladen",
+    "pastAll": "Alle Versionen anzeigen",
+    "pastLoading": "Wird geladen…",
+    "pastEmpty": "Keine älteren Versionen verfügbar.",
+    "pastUnavailable": "Prüfe die Internetverbindung und öffne den Versionsverlauf erneut.",
+    "language": "Sprache",
+    "auto": "Automatisch",
+    "help": "Hilfe",
+    "close": "Schließen",
+    "installApple": "In Safari auf Teilen → Zum Home-Bildschirm → Hinzufügen tippen.",
+    "installAndroid": "Öffne in Chrome das Menü ⋮, wähle „Installieren“ oder „Zum Startbildschirm hinzufügen“ und folge den Anweisungen.",
+    "download": "HTML für die Offline-Nutzung laden",
+    "browserUpdates": "Der Browser sucht bei jedem Öffnen nach Updates.",
+    "updates": "Zum Aktualisieren der installierten App „Updates suchen und installieren“ wählen. Die neue Version wird beim nächsten Öffnen aktiv.",
+    "downloadHelp": "Speichert die aktuelle Version als Offline-HTML. Die installierte App bleibt unverändert. Nach einem Update die Datei erneut herunterladen.",
+    "fixedVersion": "Die HTML-Datei wird auch mit Internetverbindung nicht automatisch aktualisiert. Lade sie für eine neuere Version erneut herunter.",
+    "author": "TaiOne klingt wie Taiwan. Wenn dir diese kleinen Helfer gefallen, hoffe ich, dass dir auch Taiwan ein wenig mehr ans Herz wächst.",
+    "feedback": "Problem melden / Vorschlag / Wunsch",
+    "clear": "Löschen",
+    "checkUpdate": "Updates suchen und installieren",
+    "checking": "Suche läuft…",
+    "latest": "Die Version ist aktuell.",
+    "updated": "Das Update wird beim nächsten Öffnen wirksam.",
+    "updateFailed": "Update fehlgeschlagen. Prüfe die Verbindung und versuche es erneut.",
+    "appName": "Taschenradio",
+    "moreApps": "Weitere Apps von TaiOne ↗",
+    "powerOn": "Ton an",
+    "powerOff": "Ton aus",
+    "composeBtn": "Notiz senden",
+    "composeTitle": "Notiz auf UKW verbergen",
+    "composeLead": "Frequenz und kurze Notiz wählen. Alles bleibt im URL-Fragment (#).",
+    "freqLabel": "Frequenz (87.5–108.0 MHz)",
+    "useCurrent": "Aktuell",
+    "msgLabel": "Kurze Notiz",
+    "msgPlaceholder": "Ein kurzer Satz für die richtige Frequenz.",
+    "hintLabel": "Hinweis (optional)",
+    "hintPlaceholder": "z. B. ein Datum",
+    "linkLabel": "Link zum Teilen",
+    "privacyNote": "Nur im URL-Hash gespeichert, kein Upload. Wer den Link hat, kann ihn lesen.",
+    "copyLink": "Link kopieren",
+    "shareBtn": "Teilen",
+    "testTune": "Laden & testen",
+    "resetDemo": "Demo-Signal",
+    "linkCopied": "Link kopiert.",
+    "copyFailed": "Bitte Link manuell kopieren.",
+    "invalidFreq": "Zwischen 87.5 und 108.0 MHz eingeben.",
+    "emptyMsg": "Bitte zuerst eine Notiz schreiben.",
+    "loadedTest": "Geladen. Dreh am Knopf, um sie zu finden.",
+    "loadedDemo": "Demo-Signal aktiv (94.3 MHz).",
+    "statusMuted": "Stumm · Ton an drücken",
+    "statusStatic": "UKW-Rauschen",
+    "statusNear": "Signal nah",
+    "statusLocked": "Empfang",
+    "demoMeta": "Demo-Signal · 94.3 MHz",
+    "secretMeta": "Verborgenes Signal",
+    "tunedMeta": "Klarer Empfang",
+    "demoText": "Ruhiges Prüfsignal. Lege deine eigene Frequenz und Notiz an.",
+    "demoHint": "Stelle 94.3 MHz ein.",
+    "secretHintPrefix": "Hinweis:",
+    "secretHintDefault": "Langsam zwischen 87.5 und 108.0 MHz drehen.",
+    "invalidHashHint": "Link konnte nicht gelesen werden; Demo-Signal wird gezeigt.",
+    "audioBlocked": "Bitte „Ton an“ tippen.",
+    "audioUnavailable": "WebAudio ist nicht verfügbar.",
+    "helpHow": "Drehe am Knopf, ziehe die Skala oder nutze − / + und Pfeiltasten für 87.5–108.0 MHz.",
+    "helpAudio": "Der Klang wird live mit WebAudio erzeugt und pausiert im Hintergrund.",
+    "helpHash": "Daten liegen ausschließlich in #r=… der URL und werden nicht hochgeladen.",
+    "prefsTitle": "Einstellungen",
+    "volumeLabel": "Lautstärke",
+    "detentLabel": "Drehknopf-Klicken",
+    "clearPrefs": "Zurücksetzen",
+    "prefsReset": "Einstellungen zurückgesetzt.",
+    "errorFallback": "Ein Fehler ist aufgetreten.",
+    "errorReset": "Neu laden"
+  },
+  "it": {
+    "name": "Italiano",
+    "pastTitle": "Cronologia versioni",
+    "pastCurrent": "Versione attuale",
+    "pastHint": "Apri una versione fissa in una nuova scheda con impostazioni separate o scarica il file HTML. La versione attuale non cambia.",
+    "openPast": "Apri",
+    "savePast": "Scarica",
+    "pastAll": "Mostra tutte le versioni",
+    "pastLoading": "Caricamento…",
+    "pastEmpty": "Nessuna versione precedente disponibile.",
+    "pastUnavailable": "Controlla la connessione e riapri la cronologia.",
+    "language": "Lingua",
+    "auto": "Automatica",
+    "help": "Guida",
+    "close": "Chiudi",
+    "installApple": "In Safari tocca Condividi → Aggiungi alla schermata Home → Aggiungi.",
+    "installAndroid": "In Chrome, apri il menu ⋮, scegli Installa o Aggiungi a schermata Home e segui le istruzioni.",
+    "download": "Scarica HTML per l’uso offline",
+    "browserUpdates": "Il browser cerca aggiornamenti a ogni apertura.",
+    "updates": "Per aggiornare l’app installata, seleziona «Cerca e installa aggiornamenti». La nuova versione sarà attiva alla prossima apertura.",
+    "downloadHelp": "Salva la versione attuale come HTML offline senza aggiornare l’app installata. Scarica di nuovo il file dopo l’aggiornamento.",
+    "fixedVersion": "Il file HTML non si aggiorna da solo, nemmeno online. Scaricalo di nuovo per ottenere una versione più recente.",
+    "author": "TaiOne suona come Taiwan. Se questi piccoli strumenti ti piacciono, spero che ti facciano amare un po’ di più anche Taiwan.",
+    "feedback": "Segnala problema / suggerimento / idea",
+    "clear": "Azzera",
+    "checkUpdate": "Cerca e installa aggiornamenti",
+    "checking": "Verifica in corso…",
+    "latest": "Hai già la versione più recente.",
+    "updated": "L’aggiornamento sarà applicato alla prossima apertura.",
+    "updateFailed": "Aggiornamento non riuscito. Verifica la connessione e riprova.",
+    "appName": "Radio Tascabile",
+    "moreApps": "Altre app di TaiOne ↗",
+    "powerOn": "Attiva audio",
+    "powerOff": "Silenzia",
+    "composeBtn": "Nascondi nota",
+    "composeTitle": "Nascondi una nota in FM",
+    "composeLead": "Scegli una frequenza e una nota breve. Resta solo dopo # nel link.",
+    "freqLabel": "Frequenza (87.5–108.0 MHz)",
+    "useCurrent": "Usa attuale",
+    "msgLabel": "Nota breve",
+    "msgPlaceholder": "Una frase per chi trova questa frequenza.",
+    "hintLabel": "Indizio (opzionale)",
+    "hintPlaceholder": "es. una data",
+    "linkLabel": "Link da condividere",
+    "privacyNote": "Solo nell’hash dell’URL, mai caricato.",
+    "copyLink": "Copia link",
+    "shareBtn": "Condividi",
+    "testTune": "Carica e prova",
+    "resetDemo": "Torna alla demo",
+    "linkCopied": "Link copiato.",
+    "copyFailed": "Seleziona il link manualmente.",
+    "invalidFreq": "Inserisci tra 87.5 e 108.0 MHz.",
+    "emptyMsg": "Scrivi prima una nota.",
+    "loadedTest": "Caricato. Gira la manopola per trovarlo.",
+    "loadedDemo": "Segnale demo (94.3 MHz).",
+    "statusMuted": "Audio spento · tocca Attiva audio",
+    "statusStatic": "Fruscio FM",
+    "statusNear": "Segnale vicino",
+    "statusLocked": "Sintonizzata",
+    "demoMeta": "Segnale demo · 94.3 MHz",
+    "secretMeta": "Segnale nascosto",
+    "tunedMeta": "Ricezione chiara",
+    "demoText": "Segnale di calibrazione. Crea la tua nota con una frequenza dedicata.",
+    "demoHint": "Prova a sintonizzare 94.3 MHz.",
+    "secretHintPrefix": "Indizio:",
+    "secretHintDefault": "Ruota piano tra 87.5 e 108.0 MHz.",
+    "invalidHashHint": "Link non valido; segnale demo attivo.",
+    "audioBlocked": "Tocca Attiva audio per ascoltare.",
+    "audioUnavailable": "WebAudio non disponibile.",
+    "helpHow": "Ruota la manopola, trascina la scala o usa − / + e le frecce tra 87.5 e 108.0 MHz.",
+    "helpAudio": "Audio sintetizzato in tempo reale con WebAudio.",
+    "helpHash": "La nota resta solo in #r=… dell’URL senza server.",
+    "prefsTitle": "Preferenze",
+    "volumeLabel": "Volume",
+    "detentLabel": "Scatto della manopola",
+    "clearPrefs": "Ripristina",
+    "prefsReset": "Preferenze ripristinate.",
+    "errorFallback": "Si è verificato un errore.",
+    "errorReset": "Ricarica"
+  },
+  "ru": {
+    "name": "Русский",
+    "pastTitle": "История версий",
+    "pastCurrent": "Текущая версия",
+    "pastHint": "Откройте версию без автообновлений в новой вкладке с отдельными настройками или скачайте HTML-файл. Текущая версия не изменится.",
+    "openPast": "Открыть",
+    "savePast": "Скачать",
+    "pastAll": "Все версии",
+    "pastLoading": "Загрузка…",
+    "pastEmpty": "Нет доступных предыдущих версий.",
+    "pastUnavailable": "Проверьте подключение и снова откройте историю версий.",
+    "language": "Язык",
+    "auto": "Автоматически",
+    "help": "Справка",
+    "close": "Закрыть",
+    "installApple": "В Safari нажмите «Поделиться» → «На экран Домой» → «Добавить».",
+    "installAndroid": "В Chrome откройте меню ⋮, выберите «Установить» или «Добавить на главный экран» и следуйте инструкциям.",
+    "download": "Скачать HTML для работы офлайн",
+    "browserUpdates": "При каждом открытии браузер проверяет обновления.",
+    "updates": "Чтобы обновить установленное приложение, нажмите «Проверить и установить обновления». Новая версия откроется при следующем запуске.",
+    "downloadHelp": "Сохраните текущую версию в автономный HTML-файл. Скачивание не обновляет установленное приложение. После обновления скачайте файл снова.",
+    "fixedVersion": "HTML-файл не обновляется автоматически даже при подключении к интернету. Чтобы получить новую версию, скачайте файл ещё раз.",
+    "author": "TaiOne созвучно слову «Тайвань». Надеюсь, если вам понравятся эти маленькие инструменты, Тайвань тоже станет вам чуточку ближе.",
+    "feedback": "Сообщить о проблеме / идея / пожелание",
+    "clear": "Сброс",
+    "checkUpdate": "Проверить и установить обновления",
+    "checking": "Проверка…",
+    "latest": "У вас последняя версия.",
+    "updated": "Новая версия будет доступна при следующем запуске.",
+    "updateFailed": "Не удалось обновить. Проверьте подключение и повторите попытку.",
+    "appName": "Карманное радио",
+    "moreApps": "Другие приложения TaiOne ↗",
+    "powerOn": "Включить звук",
+    "powerOff": "Без звука",
+    "composeBtn": "Скрыть записку",
+    "composeTitle": "Скрыть записку на FM",
+    "composeLead": "Выберите частоту и короткую фразу. Она хранится только после # в ссылке.",
+    "freqLabel": "Частота (87.5–108.0 MHz)",
+    "useCurrent": "Текущая",
+    "msgLabel": "Короткая записка",
+    "msgPlaceholder": "Для того, кто найдёт эту частоту.",
+    "hintLabel": "Подсказка (необязательно)",
+    "hintPlaceholder": "напр. дата",
+    "linkLabel": "Ссылка",
+    "privacyNote": "Только в хэше URL, без отправки на сервер.",
+    "copyLink": "Копировать ссылку",
+    "shareBtn": "Поделиться",
+    "testTune": "Загрузить и найти",
+    "resetDemo": "Вернуть демо",
+    "linkCopied": "Ссылка скопирована.",
+    "copyFailed": "Выделите ссылку вручную.",
+    "invalidFreq": "Введите от 87.5 до 108.0 МГц.",
+    "emptyMsg": "Сначала введите текст.",
+    "loadedTest": "Загружено. Покрутите ручку.",
+    "loadedDemo": "Демо-сигнал (94.3 МГц).",
+    "statusMuted": "Звук выкл · нажмите Включить звук",
+    "statusStatic": "Шум эфира",
+    "statusNear": "Рядом с сигналом",
+    "statusLocked": "Настроено",
+    "demoMeta": "Демо-сигнал · 94.3 MHz",
+    "secretMeta": "Скрытый сигнал",
+    "tunedMeta": "Чистый приём",
+    "demoText": "Тихий тестовый сигнал. Создайте свою ссылку с частотой и фразой.",
+    "demoHint": "Настройтесь на 94.3 МГц.",
+    "secretHintPrefix": "Подсказка:",
+    "secretHintDefault": "Медленно крутите между 87.5 и 108.0 МГц.",
+    "invalidHashHint": "Не удалось прочитать ссылку; показан демо-сигнал.",
+    "audioBlocked": "Нажмите Включить звук.",
+    "audioUnavailable": "WebAudio недоступен.",
+    "helpHow": "Крутите ручку, двигайте шкалу или используйте − / + и стрелки от 87.5 до 108.0 МГц.",
+    "helpAudio": "Звук синтезируется на лету через WebAudio и ставится на паузу в фоне.",
+    "helpHash": "Данные остаются в #r=… и не отправляются на сервер.",
+    "prefsTitle": "Настройки",
+    "volumeLabel": "Громкость",
+    "detentLabel": "Щелчок ручки",
+    "clearPrefs": "Сбросить",
+    "prefsReset": "Настройки сброшены.",
+    "errorFallback": "Произошла ошибка.",
+    "errorReset": "Перезагрузить"
+  },
+  "tr": {
+    "name": "Türkçe",
+    "pastTitle": "Sürüm geçmişi",
+    "pastCurrent": "Geçerli sürüm",
+    "pastHint": "Ayarları ayrı tutulan sabit bir sürümü yeni sekmede açın veya HTML dosyasını indirin. Geçerli sürüm değişmez.",
+    "openPast": "Aç",
+    "savePast": "İndir",
+    "pastAll": "Tüm sürümleri göster",
+    "pastLoading": "Yükleniyor…",
+    "pastEmpty": "Önceki sürüm yok.",
+    "pastUnavailable": "Bağlantıyı kontrol edip sürüm geçmişini yeniden açın.",
+    "language": "Dil",
+    "auto": "Otomatik",
+    "help": "Yardım",
+    "close": "Kapat",
+    "installApple": "Safari’de Paylaş → Ana Ekrana Ekle → Ekle seçeneklerine dokunun.",
+    "installAndroid": "Chrome’da ⋮ menüsünü açın, Yükle veya Ana ekrana ekle seçeneğine dokunun ve talimatları izleyin.",
+    "download": "Çevrimdışı HTML dosyasını indir",
+    "browserUpdates": "Tarayıcı her açılışta güncellemeleri denetler.",
+    "updates": "Yüklü uygulamayı güncellemek için “Güncellemeleri denetle ve yükle” seçeneğine dokunun. Yeni sürüm bir sonraki açılışta etkinleşir.",
+    "downloadHelp": "Geçerli sürümü çevrimdışı HTML olarak kaydeder. Yüklü uygulama güncellenmez. Güncellemeden sonra dosyayı yeniden indirin.",
+    "fixedVersion": "HTML dosyası internete bağlıyken bile otomatik olarak güncellenmez. Yeni sürüm için dosyayı yeniden indirin.",
+    "author": "TaiOne, Tayvan gibi okunuyor. Umarım bu küçük araçları beğenir ve Tayvan’ı da biraz daha seversiniz.",
+    "feedback": "Sorun bildir / öneri / yeni uygulama isteği",
+    "clear": "Sıfırla",
+    "checkUpdate": "Güncellemeleri denetle ve yükle",
+    "checking": "Kontrol ediliyor…",
+    "latest": "Sürüm güncel.",
+    "updated": "Güncelleme bir sonraki açılışta uygulanacak.",
+    "updateFailed": "Güncelleme başarısız. Bağlantıyı kontrol edip tekrar deneyin.",
+    "appName": "Cep Radyosu",
+    "moreApps": "TaiOne’ın diğer uygulamaları ↗",
+    "powerOn": "Sesi aç",
+    "powerOff": "Sesi kapat",
+    "composeBtn": "Not gizle",
+    "composeTitle": "FM frekansına not gizle",
+    "composeLead": "Bir frekans ve kısa not seçin. Yalnızca bağlantının # kısmında tutulur.",
+    "freqLabel": "Frekans (87.5–108.0 MHz)",
+    "useCurrent": "Mevcut",
+    "msgLabel": "Kısa not",
+    "msgPlaceholder": "Bu frekansı bulan kişi için kısa bir söz.",
+    "hintLabel": "İpucu (isteğe bağlı)",
+    "hintPlaceholder": "örn. bir tarih",
+    "linkLabel": "Paylaşılabilir bağlantı",
+    "privacyNote": "Yalnızca URL hash içinde saklanır, sunucuya gitmez.",
+    "copyLink": "Bağlantıyı kopyala",
+    "shareBtn": "Paylaş",
+    "testTune": "Yükle ve dene",
+    "resetDemo": "Demoya dön",
+    "linkCopied": "Bağlantı kopyalandı.",
+    "copyFailed": "Bağlantıyı elle seçin.",
+    "invalidFreq": "87.5 ile 108.0 MHz arası girin.",
+    "emptyMsg": "Önce kısa bir not yazın.",
+    "loadedTest": "Yüklendi. Düğmeyi çevirerek bulun.",
+    "loadedDemo": "Demo sinyali (94.3 MHz).",
+    "statusMuted": "Ses kapalı · Sesi aç’a dokunun",
+    "statusStatic": "FM parazit",
+    "statusNear": "Sinyal yakın",
+    "statusLocked": "Ayarlandı",
+    "demoMeta": "Demo sinyali · 94.3 MHz",
+    "secretMeta": "Gizli sinyal",
+    "tunedMeta": "Net sinyal",
+    "demoText": "Sessiz ayar sinyali. Kendi frekans ve not bağlantınızı oluşturun.",
+    "demoHint": "94.3 MHz’e ayarlamayı deneyin.",
+    "secretHintPrefix": "İpucu:",
+    "secretHintDefault": "87.5–108.0 MHz arasında yavaşça çevirin.",
+    "invalidHashHint": "Bağlantı okunamadı; demo sinyali gösteriliyor.",
+    "audioBlocked": "Ses için Sesi aç’a dokunun.",
+    "audioUnavailable": "Bu tarayıcıda WebAudio yok.",
+    "helpHow": "Düğmeyi çevirin, skalayı sürükleyin veya − / + ile ok tuşlarını kullanın.",
+    "helpAudio": "Ses WebAudio ile canlı sentezlenir ve arka planda duraklar.",
+    "helpHash": "Veriler yalnızca #r=… içinde kalır, yüklenmez.",
+    "prefsTitle": "Tercihler",
+    "volumeLabel": "Ses düzeyi",
+    "detentLabel": "Düğme tıklama sesi",
+    "clearPrefs": "Sıfırla",
+    "prefsReset": "Tercihler sıfırlandı.",
+    "errorFallback": "Bir sorun oluştu.",
+    "errorReset": "Yenile"
+  },
+  "ar": {
+    "name": "العربية",
+    "pastTitle": "سجل الإصدارات",
+    "pastCurrent": "الإصدار الحالي",
+    "pastHint": "افتح إصدارًا ثابتًا بإعدادات مستقلة في علامة تبويب جديدة أو نزّل ملف HTML. لن يتغير الإصدار الحالي.",
+    "openPast": "فتح",
+    "savePast": "تنزيل",
+    "pastAll": "عرض كل الإصدارات",
+    "pastLoading": "جارٍ التحميل…",
+    "pastEmpty": "لا توجد إصدارات سابقة متاحة.",
+    "pastUnavailable": "تحقق من الاتصال بالإنترنت وافتح سجل الإصدارات مجددًا.",
+    "language": "اللغة",
+    "auto": "تلقائي",
+    "help": "المساعدة",
+    "close": "إغلاق",
+    "installApple": "في Safari اختر مشاركة ← إضافة إلى الشاشة الرئيسية ← إضافة.",
+    "installAndroid": "في Chrome، افتح قائمة ⋮ واختر «تثبيت» أو «إضافة إلى الشاشة الرئيسية»، ثم اتبع التعليمات.",
+    "download": "تنزيل ملف HTML للعمل دون اتصال",
+    "browserUpdates": "يتحقق المتصفح من التحديثات عند كل فتح.",
+    "updates": "لتحديث التطبيق المثبّت، اختر «التحقق من التحديثات وتثبيتها». يسري التحديث عند فتح التطبيق مجددًا.",
+    "downloadHelp": "احفظ الإصدار الحالي كملف HTML للاستخدام دون اتصال. لا يؤدي التنزيل إلى تحديث التطبيق المثبّت. نزّل الملف مجددًا بعد التحديث.",
+    "fixedVersion": "لا يتحدّث ملف HTML تلقائيًا حتى عند الاتصال بالإنترنت. نزّله مرة أخرى للحصول على إصدار أحدث.",
+    "author": "يُشبه نطق TaiOne اسم تايوان. إذا أعجبتك هذه الأدوات الصغيرة، فأتمنى أن تحبّ تايوان أكثر قليلًا أيضًا.",
+    "feedback": "الإبلاغ عن مشكلة / اقتراح / أمنية",
+    "clear": "مسح",
+    "checkUpdate": "التحقق من التحديثات وتثبيتها",
+    "checking": "جارٍ التحقّق…",
+    "latest": "لديك أحدث إصدار.",
+    "updated": "سيُطبَّق التحديث عند فتح التطبيق في المرة القادمة.",
+    "updateFailed": "تعذّر التحديث. تحقّق من الاتصال وحاول مجددًا.",
+    "appName": "راديو الجيب",
+    "moreApps": "تطبيقات أخرى من TaiOne ↗",
+    "powerOn": "تشغيل الصوت",
+    "powerOff": "كتم الصوت",
+    "composeBtn": "إخفاء رسالة",
+    "composeTitle": "إخفاء رسالة على FM",
+    "composeLead": "اختر تردداً وجملة قصيرة. تُحفظ الرسالة فقط بعد # في الرابط.",
+    "freqLabel": "التردد (87.5–108.0 MHz)",
+    "useCurrent": "الحالي",
+    "msgLabel": "رسالة قصيرة",
+    "msgPlaceholder": "كلمة قصيرة لمن يعثر على هذا التردد.",
+    "hintLabel": "تلميح (اختياري)",
+    "hintPlaceholder": "مثال: تاريخ",
+    "linkLabel": "رابط المشاركة",
+    "privacyNote": "تُحفظ في جزء # من الرابط فقط ولا تُرفع لأي خادم.",
+    "copyLink": "نسخ الرابط",
+    "shareBtn": "مشاركة",
+    "testTune": "تحميل وتجربة",
+    "resetDemo": "إشارة العرض",
+    "linkCopied": "تم نسخ الرابط.",
+    "copyFailed": "انسخ الرابط يدوياً.",
+    "invalidFreq": "أدخل تردداً بين 87.5 و108.0.",
+    "emptyMsg": "اكتب رسالة قصيرة أولاً.",
+    "loadedTest": "تم التحميل. أدر القرص للعثور عليها.",
+    "loadedDemo": "إشارة العرض (94.3 MHz).",
+    "statusMuted": "الصوت مكتوم · اضغط تشغيل الصوت",
+    "statusStatic": "تشويش FM",
+    "statusNear": "إشارة قريبة",
+    "statusLocked": "تم الضبط",
+    "demoMeta": "إشارة العرض · 94.3 MHz",
+    "secretMeta": "إشارة مخفية",
+    "tunedMeta": "إشارة واضحة",
+    "demoText": "إشارة معايرة هادئة. اختر تردداً ورسالة لمشاركة الرابط.",
+    "demoHint": "جرّب الضبط على 94.3 MHz.",
+    "secretHintPrefix": "تلميح:",
+    "secretHintDefault": "أدر ببطء بين 87.5 و108.0 MHz.",
+    "invalidHashHint": "تعذر قراءة الرابط؛ يتم عرض إشارة العرض.",
+    "audioBlocked": "اضغط تشغيل الصوت للتفعيل.",
+    "audioUnavailable": "WebAudio غير متوفر في هذا المتصفح.",
+    "helpHow": "أدر القرص الدوار أو اسحب المقياس أو استخدم أزرار − / + لضبط التردد بين 87.5 و108.0.",
+    "helpAudio": "يتم توليد الصوت مباشرة عبر WebAudio ويتوقف عند قفل الشاشة.",
+    "helpHash": "تبقى الرسالة فقط داخل #r=… في الرابط ولا تُرسل لأي خادم.",
+    "prefsTitle": "التفضيلات",
+    "volumeLabel": "مستوى الصوت",
+    "detentLabel": "صوت نقرة القرص",
+    "clearPrefs": "إعادة ضبط",
+    "prefsReset": "تمت إعادة الضبط.",
+    "errorFallback": "حدث خطأ غير متوقع.",
+    "errorReset": "إعادة التحميل"
+  },
+  "hi": {
+    "name": "हिन्दी",
+    "pastTitle": "संस्करण इतिहास",
+    "pastCurrent": "मौजूदा संस्करण",
+    "pastHint": "अलग सेटिंग वाला पुराना संस्करण नए टैब में खोलें या HTML फ़ाइल डाउनलोड करें। यह अपने आप अपडेट नहीं होगा और मौजूदा संस्करण नहीं बदलेगा।",
+    "openPast": "खोलें",
+    "savePast": "डाउनलोड करें",
+    "pastAll": "सभी संस्करण दिखाएँ",
+    "pastLoading": "लोड हो रहा है…",
+    "pastEmpty": "कोई पुराना संस्करण उपलब्ध नहीं है।",
+    "pastUnavailable": "इंटरनेट कनेक्शन जाँचें और इतिहास फिर से खोलें।",
+    "language": "भाषा",
+    "auto": "स्वचालित",
+    "help": "सहायता",
+    "close": "बंद करें",
+    "installApple": "Safari में शेयर करें → होम स्क्रीन पर जोड़ें → जोड़ें पर टैप करें।",
+    "installAndroid": "Chrome में ⋮ मेन्यू खोलें, इंस्टॉल करें या होम स्क्रीन पर जोड़ें चुनें और निर्देशों का पालन करें।",
+    "download": "ऑफ़लाइन इस्तेमाल के लिए HTML डाउनलोड करें",
+    "browserUpdates": "ब्राउज़र हर बार खोलने पर अपडेट जाँचता है।",
+    "updates": "इंस्टॉल किए गए ऐप को अपडेट करने के लिए “अपडेट देखें और इंस्टॉल करें” चुनें। अगली बार खोलने पर नया संस्करण चलेगा।",
+    "downloadHelp": "मौजूदा संस्करण को ऑफ़लाइन HTML फ़ाइल में सहेजें। डाउनलोड से इंस्टॉल किया गया ऐप अपडेट नहीं होगा। अपडेट के बाद फ़ाइल फिर डाउनलोड करें।",
+    "fixedVersion": "इंटरनेट से जुड़े होने पर भी HTML फ़ाइल अपने आप अपडेट नहीं होती। नए संस्करण के लिए इसे दोबारा डाउनलोड करें।",
+    "author": "TaiOne सुनने में ताइवान जैसा लगता है। उम्मीद है कि अगर आपको ये छोटे-छोटे टूल पसंद आएँ, तो ताइवान भी थोड़ा और प्यारा लगेगा।",
+    "feedback": "समस्या रिपोर्ट / सुझाव / नए ऐप का अनुरोध",
+    "clear": "रीसेट",
+    "checkUpdate": "अपडेट देखें और इंस्टॉल करें",
+    "checking": "जाँच जारी है…",
+    "latest": "आपके पास नवीनतम संस्करण है।",
+    "updated": "अगली बार ऐप खोलने पर नया संस्करण लागू होगा।",
+    "updateFailed": "अपडेट नहीं हुआ। कनेक्शन जाँचकर फिर प्रयास करें।",
+    "appName": "पॉकेट रेडियो",
+    "moreApps": "TaiOne के अन्य ऐप ↗",
+    "powerOn": "ध्वनि चालू करें",
+    "powerOff": "म्यूट",
+    "composeBtn": "संदेश छुपाएँ",
+    "composeTitle": "FM पर संदेश छुपाएँ",
+    "composeLead": "फ़्रीक्वेंसी और छोटा संदेश चुनें। यह केवल लिंक के # भाग में रहता है।",
+    "freqLabel": "फ़्रीक्वेंसी (87.5–108.0 MHz)",
+    "useCurrent": "वर्तमान",
+    "msgLabel": "छोटा संदेश",
+    "msgPlaceholder": "इस फ़्रीक्वेंसी को पाने वाले के लिए कुछ शब्द।",
+    "hintLabel": "संकेत (वैकल्पिक)",
+    "hintPlaceholder": "जैसे: कोई तारीख़",
+    "linkLabel": "साझा लिंक",
+    "privacyNote": "केवल URL हैश में सुरक्षित, सर्वर पर नहीं जाता।",
+    "copyLink": "लिंक कॉपी करें",
+    "shareBtn": "साझा करें",
+    "testTune": "लोड कर जाँचें",
+    "resetDemo": "डेमो सिग्नल",
+    "linkCopied": "लिंक कॉपी हुआ।",
+    "copyFailed": "लिंक स्वयं चुनें।",
+    "invalidFreq": "87.5 और 108.0 के बीच मान लिखें।",
+    "emptyMsg": "पहले छोटा संदेश लिखें।",
+    "loadedTest": "लोड हुआ। डायल घुमाकर खोजें।",
+    "loadedDemo": "डेमो सिग्नल (94.3 MHz)।",
+    "statusMuted": "म्यूट · ध्वनि चालू करें दबाएँ",
+    "statusStatic": "FM शोर",
+    "statusNear": "सिग्नल निकट",
+    "statusLocked": "ट्यून हो गया",
+    "demoMeta": "डेमो सिग्नल · 94.3 MHz",
+    "secretMeta": "छुपा सिग्नल",
+    "tunedMeta": "साफ़ सिग्नल",
+    "demoText": "शांत परीक्षण सिग्नल। अपना संदेश और फ़्रीक्वेंसी बनाकर साझा करें।",
+    "demoHint": "94.3 MHz पर घुमाकर देखें।",
+    "secretHintPrefix": "संकेत:",
+    "secretHintDefault": "87.5 से 108.0 के बीच धीरे घुमाएँ।",
+    "invalidHashHint": "लिंक पढ़ा नहीं जा सका; डेमो सिग्नल दिख रहा है।",
+    "audioBlocked": "ध्वनि चालू करें दबाएँ।",
+    "audioUnavailable": "इस ब्राउज़र में WebAudio उपलब्ध नहीं।",
+    "helpHow": "डायल घुमाएँ, स्केल खींचें या − / + बटन से 87.5–108.0 MHz सेट करें।",
+    "helpAudio": "ध्वनि सीधे WebAudio से बनती है और बैकग्राउंड में रुकती है।",
+    "helpHash": "जानकारी केवल #r=… में रहती है।",
+    "prefsTitle": "प्राथमिकताएँ",
+    "volumeLabel": "आवाज़",
+    "detentLabel": "डायल क्लिक ध्वनि",
+    "clearPrefs": "रीसेट करें",
+    "prefsReset": "प्राथमिकताएँ रीसेट हुईं।",
+    "errorFallback": "कुछ गड़बड़ हुई।",
+    "errorReset": "पुनः लोड करें"
+  },
+  "bn": {
+    "name": "বাংলা",
+    "pastTitle": "সংস্করণের ইতিহাস",
+    "pastCurrent": "বর্তমান সংস্করণ",
+    "pastHint": "আলাদা সেটিংসসহ পুরোনো সংস্করণ নতুন ট্যাবে খুলুন বা HTML ফাইল ডাউনলোড করুন। এটি নিজে থেকে আপডেট হবে না এবং বর্তমান সংস্করণ বদলাবে না।",
+    "openPast": "খুলুন",
+    "savePast": "ডাউনলোড",
+    "pastAll": "সব সংস্করণ দেখুন",
+    "pastLoading": "লোড হচ্ছে…",
+    "pastEmpty": "কোনো পুরোনো সংস্করণ নেই।",
+    "pastUnavailable": "ইন্টারনেট সংযোগ দেখে আবার ইতিহাস খুলুন।",
+    "language": "ভাষা",
+    "auto": "স্বয়ংক্রিয়",
+    "help": "সহায়তা",
+    "close": "বন্ধ করুন",
+    "installApple": "Safari-তে শেয়ার → হোম স্ক্রিনে যোগ করুন → যোগ করুন চাপুন।",
+    "installAndroid": "Chrome-এ ⋮ মেনু খুলুন, ইনস্টল করুন বা হোম স্ক্রিনে যোগ করুন বেছে নিন এবং নির্দেশনা অনুসরণ করুন।",
+    "download": "অফলাইনে ব্যবহারের জন্য HTML ডাউনলোড করুন",
+    "browserUpdates": "ব্রাউজার প্রতিবার খোলার সময় আপডেট খোঁজে।",
+    "updates": "ইনস্টল করা অ্যাপ আপডেট করতে “আপডেট খুঁজুন ও ইনস্টল করুন” বেছে নিন। পরের বার খুললে নতুন সংস্করণ চালু হবে।",
+    "downloadHelp": "বর্তমান সংস্করণ অফলাইন HTML ফাইল হিসেবে রাখুন। ডাউনলোড করলে ইনস্টল করা অ্যাপ আপডেট হয় না। আপডেটের পর আবার ডাউনলোড করুন।",
+    "fixedVersion": "ইন্টারনেট সংযোগ থাকলেও HTML ফাইল নিজে থেকে আপডেট হয় না। নতুন সংস্করণের জন্য আবার ডাউনলোড করুন।",
+    "author": "TaiOne নামটি শুনতে তাইওয়ানের মতো। আশা করি এই ছোট ছোট টুলগুলো আপনার ভালো লাগলে তাইওয়ানকেও আরেকটু বেশি ভালো লাগবে।",
+    "feedback": "সমস্যা জানান / পরামর্শ / নতুন অ্যাপের অনুরোধ",
+    "clear": "মুছুন",
+    "checkUpdate": "আপডেট খুঁজুন ও ইনস্টল করুন",
+    "checking": "যাচাই চলছে…",
+    "latest": "আপনার কাছে সর্বশেষ সংস্করণ আছে।",
+    "updated": "পরের বার অ্যাপ খুললে নতুন সংস্করণ চালু হবে।",
+    "updateFailed": "আপডেট হয়নি। সংযোগ দেখে আবার চেষ্টা করুন।",
+    "appName": "পকেট রেডিও",
+    "moreApps": "TaiOne-এর অন্যান্য অ্যাপ ↗",
+    "powerOn": "শব্দ চালু",
+    "powerOff": "নীরব",
+    "composeBtn": "বার্তা লুকান",
+    "composeTitle": "FM-এ বার্তা লুকান",
+    "composeLead": "ফ্রিকোয়েন্সি ও ছোট বার্তা বেছে নিন। এটি শুধু লিংকের # অংশে থাকে।",
+    "freqLabel": "ফ্রিকোয়েন্সি (87.5–108.0 MHz)",
+    "useCurrent": "বর্তমান",
+    "msgLabel": "ছোট বার্তা",
+    "msgPlaceholder": "এই ফ্রিকোয়েন্সি খুঁজে পাওয়া ব্যক্তির জন্য।",
+    "hintLabel": "ইঙ্গিত (ঐচ্ছিক)",
+    "hintPlaceholder": "যেমন: একটি তারিখ",
+    "linkLabel": "শেয়ার লিংক",
+    "privacyNote": "শুধু URL হ্যাশে থাকে, সার্ভারে যায় না।",
+    "copyLink": "লিংক কপি",
+    "shareBtn": "শেয়ার",
+    "testTune": "লোড ও পরীক্ষা",
+    "resetDemo": "ডেমো সিগন্যাল",
+    "linkCopied": "লিংক কপি হয়েছে।",
+    "copyFailed": "লিংক ম্যানুয়ালি সিলেক্ট করুন।",
+    "invalidFreq": "87.5 থেকে 108.0 এর মধ্যে দিন।",
+    "emptyMsg": "আগে একটি বার্তা লিখুন।",
+    "loadedTest": "লোড হয়েছে। ডায়াল ঘুরিয়ে খুঁজুন।",
+    "loadedDemo": "ডেমো সিগন্যাল (94.3 MHz)।",
+    "statusMuted": "নীরব · শব্দ চালু চাপুন",
+    "statusStatic": "FM নয়েজ",
+    "statusNear": "সিগন্যালের কাছে",
+    "statusLocked": "টিউন হয়েছে",
+    "demoMeta": "ডেমো সিগন্যাল · 94.3 MHz",
+    "secretMeta": "লুকানো সিগন্যাল",
+    "tunedMeta": "পরিষ্কার সিগন্যাল",
+    "demoText": "নীরব পরীক্ষামূলক সিগন্যাল। নিজের বার্তা ও ফ্রিকোয়েন্সি তৈরি করুন।",
+    "demoHint": "94.3 MHz-এ ঘুরিয়ে দেখুন।",
+    "secretHintPrefix": "ইঙ্গিত:",
+    "secretHintDefault": "87.5 ও 108.0 এর মধ্যে ধীরে ঘোরান।",
+    "invalidHashHint": "লিংক পড়া যায়নি; ডেমো সিগন্যাল দেখানো হচ্ছে।",
+    "audioBlocked": "শব্দ চালু চাপুন।",
+    "audioUnavailable": "এই ব্রাউজারে WebAudio নেই।",
+    "helpHow": "ডায়াল ঘোরান, স্কেল টানুন অথবা − / + বাটন ব্যবহার করুন।",
+    "helpAudio": "শব্দ সরাসরি WebAudio দিয়ে তৈরি হয়।",
+    "helpHash": "তথ্য শুধু #r=… অংশেই থাকে।",
+    "prefsTitle": "পছন্দ",
+    "volumeLabel": "ভলিউম",
+    "detentLabel": "ডায়াল ক্লিক শব্দ",
+    "clearPrefs": "রিসেট",
+    "prefsReset": "রিসেট হয়েছে।",
+    "errorFallback": "একটি সমস্যা হয়েছে।",
+    "errorReset": "রিলোড করুন"
+  },
+  "id": {
+    "name": "Bahasa Indonesia",
+    "pastTitle": "Riwayat versi",
+    "pastCurrent": "Versi saat ini",
+    "pastHint": "Buka versi tetap di tab baru dengan pengaturan terpisah atau unduh file HTML. Versi saat ini tidak berubah.",
+    "openPast": "Buka",
+    "savePast": "Unduh",
+    "pastAll": "Tampilkan semua versi",
+    "pastLoading": "Memuat…",
+    "pastEmpty": "Belum ada versi sebelumnya.",
+    "pastUnavailable": "Periksa koneksi internet dan buka kembali riwayat versi.",
+    "language": "Bahasa",
+    "auto": "Otomatis",
+    "help": "Bantuan",
+    "close": "Tutup",
+    "installApple": "Di Safari, ketuk Bagikan → Tambah ke Layar Utama → Tambah.",
+    "installAndroid": "Di Chrome, buka menu ⋮, pilih Instal atau Tambahkan ke layar utama, lalu ikuti petunjuknya.",
+    "download": "Unduh HTML untuk penggunaan offline",
+    "browserUpdates": "Browser memeriksa pembaruan setiap kali dibuka.",
+    "updates": "Untuk memperbarui aplikasi terinstal, pilih “Periksa dan instal pembaruan”. Versi baru berlaku saat aplikasi dibuka kembali.",
+    "downloadHelp": "Simpan versi saat ini sebagai HTML luring. Unduhan tidak memperbarui aplikasi terinstal. Unduh kembali setelah memperbarui aplikasi.",
+    "fixedVersion": "File HTML tidak diperbarui otomatis meskipun terhubung ke internet. Unduh lagi untuk mendapatkan versi yang lebih baru.",
+    "author": "TaiOne terdengar seperti Taiwan. Jika Anda menyukai alat-alat kecil ini, semoga Anda juga makin menyukai Taiwan.",
+    "feedback": "Laporkan masalah / saran / ide aplikasi",
+    "clear": "Hapus",
+    "checkUpdate": "Periksa dan instal pembaruan",
+    "checking": "Memeriksa…",
+    "latest": "Versi sudah terbaru.",
+    "updated": "Pembaruan akan diterapkan saat aplikasi dibuka kembali.",
+    "updateFailed": "Pembaruan gagal. Periksa koneksi dan coba lagi.",
+    "appName": "Radio Saku",
+    "moreApps": "Aplikasi lain dari TaiOne ↗",
+    "powerOn": "Nyalakan suara",
+    "powerOff": "Bisukan",
+    "composeBtn": "Sembunyikan pesan",
+    "composeTitle": "Sembunyikan pesan di FM",
+    "composeLead": "Pilih frekuensi dan pesan singkat. Hanya tersimpan di bagian # tautan.",
+    "freqLabel": "Frekuensi (87.5–108.0 MHz)",
+    "useCurrent": "Pakai ini",
+    "msgLabel": "Pesan singkat",
+    "msgPlaceholder": "Tulis singkat untuk yang menemukan frekuensi ini.",
+    "hintLabel": "Petunjuk (opsional)",
+    "hintPlaceholder": "mis. tanggal penting",
+    "linkLabel": "Tautan berbagi",
+    "privacyNote": "Hanya di hash URL, tidak diunggah ke server.",
+    "copyLink": "Salin tautan",
+    "shareBtn": "Bagikan",
+    "testTune": "Muat & coba",
+    "resetDemo": "Kembali ke demo",
+    "linkCopied": "Tautan disalin.",
+    "copyFailed": "Pilih tautan secara manual.",
+    "invalidFreq": "Masukkan antara 87.5 dan 108.0 MHz.",
+    "emptyMsg": "Tulis pesan singkat dulu.",
+    "loadedTest": "Dimuat. Putar dial untuk mencarinya.",
+    "loadedDemo": "Sinyal demo (94.3 MHz).",
+    "statusMuted": "Suara mati · ketuk Nyalakan suara",
+    "statusStatic": "Derau FM",
+    "statusNear": "Sinyal dekat",
+    "statusLocked": "Tersambung",
+    "demoMeta": "Sinyal demo · 94.3 MHz",
+    "secretMeta": "Sinyal tersembunyi",
+    "tunedMeta": "Sinyal jernih",
+    "demoText": "Sinyal kalibrasi tenang. Buat tautan pesan dan frekuensi sendiri.",
+    "demoHint": "Coba putar ke 94.3 MHz.",
+    "secretHintPrefix": "Petunjuk:",
+    "secretHintDefault": "Putar pelan antara 87.5 dan 108.0 MHz.",
+    "invalidHashHint": "Tautan tidak terbaca; menampilkan sinyal demo.",
+    "audioBlocked": "Ketuk Nyalakan suara untuk memutar.",
+    "audioUnavailable": "WebAudio tidak tersedia di peramban ini.",
+    "helpHow": "Putar tombol, geser skala, atau pakai − / + dan tombol panah di 87.5–108.0 MHz.",
+    "helpAudio": "Audio dibuat langsung lewat WebAudio dan berhenti saat layar terkunci.",
+    "helpHash": "Data hanya berada di #r=… dan tidak dikirim ke server.",
+    "prefsTitle": "Preferensi",
+    "volumeLabel": "Volume",
+    "detentLabel": "Bunyi klik dial",
+    "clearPrefs": "Reset",
+    "prefsReset": "Preferensi direset.",
+    "errorFallback": "Terjadi kesalahan.",
+    "errorReset": "Muat ulang"
+  },
+  "vi": {
+    "name": "Tiếng Việt",
+    "pastTitle": "Lịch sử phiên bản",
+    "pastCurrent": "Phiên bản hiện tại",
+    "pastHint": "Mở phiên bản cố định trong thẻ mới với cài đặt riêng hoặc tải tệp HTML. Phiên bản hiện tại không thay đổi.",
+    "openPast": "Mở",
+    "savePast": "Tải xuống",
+    "pastAll": "Hiện tất cả phiên bản",
+    "pastLoading": "Đang tải…",
+    "pastEmpty": "Chưa có phiên bản cũ.",
+    "pastUnavailable": "Kiểm tra kết nối rồi mở lại lịch sử phiên bản.",
+    "language": "Ngôn ngữ",
+    "auto": "Tự động",
+    "help": "Hướng dẫn",
+    "close": "Đóng",
+    "installApple": "Trong Safari, chạm Chia sẻ → Thêm vào MH chính → Thêm.",
+    "installAndroid": "Trong Chrome, mở trình đơn ⋮, chọn Cài đặt hoặc Thêm vào màn hình chính rồi làm theo hướng dẫn.",
+    "download": "Tải tệp HTML dùng ngoại tuyến",
+    "browserUpdates": "Trình duyệt kiểm tra cập nhật mỗi khi mở.",
+    "updates": "Để cập nhật ứng dụng đã cài, chọn “Kiểm tra và cài đặt bản cập nhật”. Phiên bản mới có hiệu lực vào lần mở tiếp theo.",
+    "downloadHelp": "Lưu phiên bản hiện tại dưới dạng HTML ngoại tuyến. Việc tải xuống không cập nhật ứng dụng đã cài. Hãy tải lại tệp sau khi cập nhật.",
+    "fixedVersion": "Tệp HTML không tự cập nhật ngay cả khi có mạng. Hãy tải lại để dùng phiên bản mới hơn.",
+    "author": "TaiOne nghe gần giống Taiwan, tên tiếng Anh của Đài Loan. Nếu bạn thích những công cụ nhỏ này, hy vọng bạn cũng sẽ yêu Đài Loan thêm một chút.",
+    "feedback": "Báo lỗi / góp ý / đề xuất ứng dụng",
+    "clear": "Xóa",
+    "checkUpdate": "Kiểm tra và cài đặt bản cập nhật",
+    "checking": "Đang kiểm tra…",
+    "latest": "Bạn đang dùng phiên bản mới nhất.",
+    "updated": "Bản cập nhật sẽ có hiệu lực khi mở ứng dụng lần tới.",
+    "updateFailed": "Không thể cập nhật. Hãy kiểm tra kết nối và thử lại.",
+    "appName": "Đài bỏ túi",
+    "moreApps": "Ứng dụng khác của TaiOne ↗",
+    "powerOn": "Bật âm",
+    "powerOff": "Tắt âm",
+    "composeBtn": "Giấu lời nhắn",
+    "composeTitle": "Giấu lời nhắn trên FM",
+    "composeLead": "Chọn tần số và lời nhắn ngắn. Dữ liệu chỉ nằm sau dấu # của liên kết.",
+    "freqLabel": "Tần số (87.5–108.0 MHz)",
+    "useCurrent": "Dùng mức này",
+    "msgLabel": "Lời nhắn ngắn",
+    "msgPlaceholder": "Một câu ngắn cho người dò đúng tần số.",
+    "hintLabel": "Gợi ý (tùy chọn)",
+    "hintPlaceholder": "vd. một ngày kỷ niệm",
+    "linkLabel": "Liên kết chia sẻ",
+    "privacyNote": "Chỉ lưu trong hash URL, không tải lên máy chủ.",
+    "copyLink": "Sao chép liên kết",
+    "shareBtn": "Chia sẻ",
+    "testTune": "Tải & dò thử",
+    "resetDemo": "Về tín hiệu mẫu",
+    "linkCopied": "Đã sao chép.",
+    "copyFailed": "Hãy chọn liên kết thủ công.",
+    "invalidFreq": "Nhập từ 87.5 đến 108.0 MHz.",
+    "emptyMsg": "Hãy viết lời nhắn ngắn.",
+    "loadedTest": "Đã tải. Xoay núm để tìm.",
+    "loadedDemo": "Tín hiệu mẫu (94.3 MHz).",
+    "statusMuted": "Đang tắt âm · chạm Bật âm",
+    "statusStatic": "Nhiễu FM",
+    "statusNear": "Gần tín hiệu",
+    "statusLocked": "Đã bắt sóng",
+    "demoMeta": "Tín hiệu mẫu · 94.3 MHz",
+    "secretMeta": "Tín hiệu ẩn",
+    "tunedMeta": "Rõ nét",
+    "demoText": "Tín hiệu hiệu chuẩn yên tĩnh. Tạo liên kết với tần số và lời nhắn của riêng bạn.",
+    "demoHint": "Thử xoay đến 94.3 MHz.",
+    "secretHintPrefix": "Gợi ý:",
+    "secretHintDefault": "Xoay chậm trong khoảng 87.5–108.0 MHz.",
+    "invalidHashHint": "Không đọc được liên kết; hiển thị tín hiệu mẫu.",
+    "audioBlocked": "Chạm Bật âm để nghe.",
+    "audioUnavailable": "Trình duyệt không hỗ trợ WebAudio.",
+    "helpHow": "Xoay núm, kéo vạch tần số hoặc nhấn − / + để dò từ 87.5 đến 108.0 MHz.",
+    "helpAudio": "Âm thanh tổng hợp trực tiếp bằng WebAudio.",
+    "helpHash": "Dữ liệu chỉ nằm trong #r=… và không gửi lên máy chủ.",
+    "prefsTitle": "Tùy chọn",
+    "volumeLabel": "Âm lượng",
+    "detentLabel": "Tiếng tách khi xoay",
+    "clearPrefs": "Đặt lại",
+    "prefsReset": "Đã đặt lại tùy chọn.",
+    "errorFallback": "Đã xảy ra lỗi.",
+    "errorReset": "Tải lại"
+  },
+  "th": {
+    "name": "ไทย",
+    "pastTitle": "ประวัติเวอร์ชัน",
+    "pastCurrent": "เวอร์ชันปัจจุบัน",
+    "pastHint": "เปิดเวอร์ชันเก่าที่ไม่อัปเดตอัตโนมัติในแท็บใหม่โดยแยกการตั้งค่า หรือดาวน์โหลดไฟล์ HTML เวอร์ชันปัจจุบันจะไม่เปลี่ยนแปลง",
+    "openPast": "เปิด",
+    "savePast": "ดาวน์โหลด",
+    "pastAll": "แสดงทุกเวอร์ชัน",
+    "pastLoading": "กำลังโหลด…",
+    "pastEmpty": "ไม่มีเวอร์ชันเก่าให้ใช้",
+    "pastUnavailable": "ตรวจสอบการเชื่อมต่อแล้วเปิดประวัติเวอร์ชันอีกครั้ง",
+    "language": "ภาษา",
+    "auto": "อัตโนมัติ",
+    "help": "วิธีใช้",
+    "close": "ปิด",
+    "installApple": "ใน Safari แตะแชร์ → เพิ่มไปยังหน้าจอโฮม → เพิ่ม",
+    "installAndroid": "ใน Chrome ให้เปิดเมนู ⋮ เลือกติดตั้งหรือเพิ่มลงในหน้าจอหลัก แล้วทำตามคำแนะนำ",
+    "download": "ดาวน์โหลด HTML สำหรับใช้ออฟไลน์",
+    "browserUpdates": "เบราว์เซอร์จะตรวจสอบการอัปเดตทุกครั้งที่เปิด",
+    "updates": "หากต้องการอัปเดตแอปที่ติดตั้ง ให้เลือก “ตรวจสอบและติดตั้งการอัปเดต” เวอร์ชันใหม่จะมีผลเมื่อเปิดครั้งถัดไป",
+    "downloadHelp": "บันทึกเวอร์ชันปัจจุบันเป็นไฟล์ HTML ออฟไลน์ การดาวน์โหลดจะไม่อัปเดตแอปที่ติดตั้ง โปรดดาวน์โหลดไฟล์อีกครั้งหลังอัปเดต",
+    "fixedVersion": "ไฟล์ HTML จะไม่อัปเดตอัตโนมัติแม้จะเชื่อมต่ออินเทอร์เน็ต หากต้องการเวอร์ชันใหม่ ให้ดาวน์โหลดอีกครั้ง",
+    "author": "TaiOne ออกเสียงคล้ายกับคำว่าไต้หวัน ถ้าคุณชอบเครื่องมือเล็ก ๆ เหล่านี้ ก็หวังว่าคุณจะชอบไต้หวันมากขึ้นอีกนิดด้วย",
+    "feedback": "แจ้งปัญหา / ข้อเสนอแนะ / ขอแอปใหม่",
+    "clear": "ล้าง",
+    "checkUpdate": "ตรวจสอบและติดตั้งการอัปเดต",
+    "checking": "กำลังตรวจสอบ…",
+    "latest": "คุณใช้เวอร์ชันล่าสุดแล้ว",
+    "updated": "เวอร์ชันใหม่จะมีผลเมื่อเปิดแอปครั้งถัดไป",
+    "updateFailed": "อัปเดตไม่สำเร็จ โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
+    "appName": "วิทยุพกพา",
+    "moreApps": "แอปอื่นของ TaiOne ↗",
+    "powerOn": "เปิดเสียง",
+    "powerOff": "ปิดเสียง",
+    "composeBtn": "ซ่อนข้อความ",
+    "composeTitle": "ซ่อนข้อความบนคลื่น FM",
+    "composeLead": "เลือกความถี่และข้อความสั้น ข้อความจะอยู่หลัง # ของลิงก์เท่านั้น",
+    "freqLabel": "ความถี่ (87.5–108.0 MHz)",
+    "useCurrent": "ใช้ค่าปัจจุบัน",
+    "msgLabel": "ข้อความสั้น",
+    "msgPlaceholder": "ข้อความสั้นสำหรับคนที่หมุนเจอคลื่นนี้",
+    "hintLabel": "คำใบ้ (ไม่บังคับ)",
+    "hintPlaceholder": "เช่น วันที่สำคัญ",
+    "linkLabel": "ลิงก์สำหรับแชร์",
+    "privacyNote": "เก็บไว้ใน hash ของ URL เท่านั้น ไม่ส่งขึ้นเซิร์ฟเวอร์",
+    "copyLink": "คัดลอกลิงก์",
+    "shareBtn": "แชร์",
+    "testTune": "โหลดและลองหมุน",
+    "resetDemo": "กลับไปสัญญาณตัวอย่าง",
+    "linkCopied": "คัดลอกแล้ว",
+    "copyFailed": "กรุณาเลือกลิงก์เอง",
+    "invalidFreq": "กรอกค่าระหว่าง 87.5–108.0 MHz",
+    "emptyMsg": "กรุณาเขียนข้อความสั้นก่อน",
+    "loadedTest": "โหลดแล้ว หมุนปุ่มเพื่อค้นหา",
+    "loadedDemo": "สัญญาณตัวอย่าง (94.3 MHz)",
+    "statusMuted": "ปิดเสียง · แตะเปิดเสียง",
+    "statusStatic": "คลื่นซ่า FM",
+    "statusNear": "ใกล้สัญญาณ",
+    "statusLocked": "จับคลื่นได้",
+    "demoMeta": "สัญญาณตัวอย่าง · 94.3 MHz",
+    "secretMeta": "สัญญาณที่ซ่อนไว้",
+    "tunedMeta": "สัญญาณชัดเจน",
+    "demoText": "สัญญาณปรับเทียบเงียบ ๆ สร้างลิงก์พร้อมคลื่นและข้อความของคุณได้",
+    "demoHint": "ลองหมุนไปที่ 94.3 MHz",
+    "secretHintPrefix": "คำใบ้:",
+    "secretHintDefault": "หมุนช้า ๆ ระหว่าง 87.5–108.0 MHz",
+    "invalidHashHint": "อ่านลิงก์ไม่ได้ จึงแสดงสัญญาณตัวอย่าง",
+    "audioBlocked": "แตะเปิดเสียงเพื่อเริ่มเล่น",
+    "audioUnavailable": "เบราว์เซอร์นี้ไม่รองรับ WebAudio",
+    "helpHow": "หมุนปุ่ม ลากสเกล หรือกดปุ่ม − / + เพื่อปรับคลื่น 87.5–108.0 MHz",
+    "helpAudio": "เสียงสังเคราะห์สดด้วย WebAudio และจะหยุดเมื่อพักหน้าจอ",
+    "helpHash": "ข้อมูลอยู่ใน #r=… ของ URL เท่านั้น",
+    "prefsTitle": "การตั้งค่า",
+    "volumeLabel": "ระดับเสียง",
+    "detentLabel": "เสียงคลิกปุ่มหมุน",
+    "clearPrefs": "รีเซ็ต",
+    "prefsReset": "รีเซ็ตแล้ว",
+    "errorFallback": "เกิดข้อผิดพลาด",
+    "errorReset": "โหลดใหม่"
+  }
+};
+
+function matchLanguage(tag) {
+  if (!tag) return;
+  const [base, ...parts] = tag.toLowerCase().replaceAll('_', '-').split('-');
+  if (base === 'zh') {
+    if (parts.includes('hant')) return 'zh-TW';
+    if (parts.includes('hans')) return 'zh-CN';
+    return parts.some(part => ['tw', 'hk', 'mo'].includes(part)) ? 'zh-TW' : 'zh-CN';
+  }
+  if (Object.hasOwn(messages, base)) return base;
+}
+
+function detectLanguage(preferences, language) {
+  const primary = preferences?.[0] || language;
+  return matchLanguage(primary) || 'en';
+}
+
+if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };
+</script>
+<script>
+'use strict';
+
+// Pure URL-fragment codec and safe browser-storage helper for Pocket Radio.
+// Messages stay strictly inside the URL hash (#...) and are never uploaded.
+const PocketRadioCodec = (() => {
+  const MIN_FREQ = 87.5;
+  const MAX_FREQ = 108.0;
+  const STEP_FREQ = 0.1;
+  const DEFAULT_FREQ = 94.3;
+  const MAX_MSG_LEN = 200;
+  const MAX_HINT_LEN = 60;
+  const SCHEMA_VERSION = 1;
+  const PREFS_KEY = 'pocket-radio.prefs';
+
+  function roundFreq(value) {
+    const num = Number(value);
+    if (!Number.isFinite(num)) return null;
+    const snapped = Math.round(num * 10) / 10;
+    if (snapped < MIN_FREQ || snapped > MAX_FREQ) return null;
+    return snapped;
+  }
+
+  function clampFreq(value) {
+    const num = Number(value);
+    if (!Number.isFinite(num)) return DEFAULT_FREQ;
+    const clamped = Math.min(MAX_FREQ, Math.max(MIN_FREQ, num));
+    return Math.round(clamped * 10) / 10;
+  }
+
+  function sanitizeText(value, maxLen) {
+    if (typeof value !== 'string') return '';
+    return value.replace(/\r\n?/g, '\n').trim().slice(0, maxLen);
+  }
+
+  function bytesToBase64Url(bytes) {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    const b64 = typeof btoa === 'function'
+      ? btoa(bin)
+      : Buffer.from(bytes).toString('base64');
+    return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+  }
+
+  function base64UrlToBytes(str) {
+    if (typeof str !== 'string' || !str || !/^[A-Za-z0-9_-]+$/.test(str)) return null;
+    const pad = str.length % 4 === 0 ? '' : '='.repeat(4 - (str.length % 4));
+    const b64 = str.replace(/-/g, '+').replace(/_/g, '/') + pad;
+    try {
+      if (typeof atob === 'function') {
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return bytes;
+      }
+      return new Uint8Array(Buffer.from(b64, 'base64'));
+    } catch {
+      return null;
+    }
+  }
+
+  function encodePayload(payload) {
+    const freq = clampFreq(payload?.f);
+    const msg = sanitizeText(payload?.m, MAX_MSG_LEN);
+    const hint = sanitizeText(payload?.h, MAX_HINT_LEN);
+    const data = { f: freq, m: msg };
+    if (hint) data.h = hint;
+    const json = JSON.stringify(data);
+    const bytes = new TextEncoder().encode(json);
+    return '#r=' + bytesToBase64Url(bytes);
+  }
+
+  function decodeHash(rawHash) {
+    const hash = typeof rawHash === 'string' ? rawHash.replace(/^#/, '') : '';
+    if (!hash) return null;
+    let params;
+    try {
+      params = new URLSearchParams(hash);
+    } catch {
+      return null;
+    }
+    const packed = params.get('r');
+    if (packed) {
+      const bytes = base64UrlToBytes(packed);
+      if (!bytes) return { invalid: true };
+      try {
+        const json = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+        const parsed = JSON.parse(json);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { invalid: true };
+        const freq = roundFreq(parsed.f);
+        const msg = sanitizeText(parsed.m, MAX_MSG_LEN);
+        const hint = sanitizeText(parsed.h, MAX_HINT_LEN);
+        if (freq === null || !msg) return { invalid: true };
+        return { invalid: false, f: freq, m: msg, h: hint, source: 'packed' };
+      } catch {
+        return { invalid: true };
+      }
+    }
+    // Plain fallback format for manual/debug links: #f=94.3&m=...&h=...
+    if (params.has('f') || params.has('m')) {
+      const freq = roundFreq(params.get('f'));
+      const msg = sanitizeText(params.get('m') || '', MAX_MSG_LEN);
+      const hint = sanitizeText(params.get('h') || '', MAX_HINT_LEN);
+      if (freq === null || !msg) return { invalid: true };
+      return { invalid: false, f: freq, m: msg, h: hint, source: 'plain' };
+    }
+    return null;
+  }
+
+  function loadPrefs() {
+    const fallback = { schemaVersion: SCHEMA_VERSION, volume: 0.72, detentClick: true, lastFreq: 88.9 };
+    try {
+      const raw = localStorage.getItem(PREFS_KEY);
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return fallback;
+      const volume = typeof parsed.volume === 'number' && Number.isFinite(parsed.volume)
+        ? Math.min(1, Math.max(0, parsed.volume))
+        : fallback.volume;
+      const detentClick = typeof parsed.detentClick === 'boolean' ? parsed.detentClick : fallback.detentClick;
+      const lastFreq = roundFreq(parsed.lastFreq) ?? fallback.lastFreq;
+      return { schemaVersion: SCHEMA_VERSION, volume, detentClick, lastFreq };
+    } catch {
+      return fallback;
+    }
+  }
+
+  function savePrefs(partial) {
+    try {
+      const current = loadPrefs();
+      const next = {
+        schemaVersion: SCHEMA_VERSION,
+        volume: typeof partial?.volume === 'number' && Number.isFinite(partial.volume)
+          ? Math.min(1, Math.max(0, partial.volume))
+          : current.volume,
+        detentClick: typeof partial?.detentClick === 'boolean' ? partial.detentClick : current.detentClick,
+        lastFreq: partial?.lastFreq !== undefined ? clampFreq(partial.lastFreq) : current.lastFreq
+      };
+      localStorage.setItem(PREFS_KEY, JSON.stringify(next));
+      return next;
+    } catch {
+      return null;
+    }
+  }
+
+  function resetPrefs() {
+    try {
+      localStorage.removeItem(PREFS_KEY);
+    } catch {}
+  }
+
+  function signalProximity(freq, targetFreq) {
+    const dist = Math.abs(freq - targetFreq);
+    if (dist <= 0.12) return { dist, proximity: 1, locked: true };
+    if (dist >= 2.2) return { dist, proximity: 0, locked: false };
+    const t = Math.max(0, Math.min(1, 1 - (dist - 0.12) / 2.08));
+    const smooth = t * t * (3 - 2 * t);
+    return { dist, proximity: smooth, locked: false };
+  }
+
+  return {
+    MIN_FREQ, MAX_FREQ, STEP_FREQ, DEFAULT_FREQ, MAX_MSG_LEN, MAX_HINT_LEN,
+    roundFreq, clampFreq, sanitizeText, encodePayload, decodeHash,
+    loadPrefs, savePrefs, resetPrefs, signalProximity
+  };
+})();
+
+if (typeof module !== 'undefined') module.exports = PocketRadioCodec;
+</script>
+<script>
+'use strict';
+
+// Real-time WebAudio analog FM radio synthesizer for Pocket Radio.
+// Never uses silent keepalive audio; initializes strictly on user gesture,
+// suspends when muted or hidden, and closes cleanly on pagehide.
+const PocketRadioAudio = (() => {
+  let ctx = null;
+  let masterGain = null;
+  let staticGain = null;
+  let staticFilter = null;
+  let humGain = null;
+  let whistleOsc = null;
+  let whistleGain = null;
+  let chordGain = null;
+  let chordFilter = null;
+  let chordOscs = [];
+  let lfoOsc = null;
+  let clickBuffer = null;
+  let powered = false;
+  let volume = 0.72;
+  let detentEnabled = true;
+  let currentFreq = 88.9;
+  let targetFreq = 94.3;
+  let lastChordRoot = -1;
+
+  // Warm late-night FM chord voicings (major 9th / minor 9th roots in Hz)
+  const CHORD_BANK = [
+    [261.63, 329.63, 392.00, 493.88, 293.66], // Cmaj9
+    [293.66, 349.23, 440.00, 523.25, 329.63], // Dm9
+    [220.00, 261.63, 329.63, 392.00, 246.94], // Am9
+    [174.61, 220.00, 261.63, 329.63, 392.00], // Fmaj9
+    [196.00, 246.94, 293.66, 349.23, 440.00], // G9sus warm
+    [233.08, 293.66, 349.23, 440.00, 261.63], // Bbmaj9
+    [164.81, 196.00, 246.94, 293.66, 369.99]  // Em9
+  ];
+
+  function createNoiseBuffer(audioCtx, seconds, pinkBlend) {
+    const length = Math.floor(audioCtx.sampleRate * seconds);
+    const buffer = audioCtx.createBuffer(1, length, audioCtx.sampleRate);
+    const out = buffer.getChannelData(0);
+    // Paul Kellet refined pink noise filter
+    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+    for (let i = 0; i < length; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.99886 * b0 + white * 0.0555179;
+      b1 = 0.99332 * b1 + white * 0.0750759;
+      b2 = 0.96900 * b2 + white * 0.1538520;
+      b3 = 0.86650 * b3 + white * 0.3104856;
+      b4 = 0.55000 * b4 + white * 0.5329522;
+      b5 = -0.7616 * b5 - white * 0.0168980;
+      const pink = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.08;
+      b6 = white * 0.115926;
+      out[i] = Math.max(-1, Math.min(1, pink * pinkBlend + white * (1 - pinkBlend) * 0.25));
+    }
+    return buffer;
+  }
+
+  function createClickBuffer(audioCtx) {
+    const length = Math.floor(audioCtx.sampleRate * 0.014);
+    const buffer = audioCtx.createBuffer(1, length, audioCtx.sampleRate);
+    const out = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) {
+      const t = i / length;
+      const env = Math.exp(-t * 16) * (1 - Math.exp(-t * 180));
+      out[i] = (Math.random() * 2 - 1) * env * 0.65;
+    }
+    return buffer;
+  }
+
+  function selectChord(freq) {
+    const idx = Math.abs(Math.round(freq * 10)) % CHORD_BANK.length;
+    if (idx === lastChordRoot || !chordOscs.length || !ctx) return;
+    lastChordRoot = idx;
+    const notes = CHORD_BANK[idx];
+    const now = ctx.currentTime;
+    chordOscs.forEach((voice, i) => {
+      const base = notes[i % notes.length];
+      // Subtle vintage analog detune per oscillator
+      const cents = (i % 2 === 0 ? 1 : -1) * (2.5 + i * 0.6);
+      voice.osc.frequency.setTargetAtTime(base, now, 0.06);
+      voice.osc.detune.setTargetAtTime(cents, now, 0.06);
+    });
+  }
+
+  function ensureContext() {
+    if (ctx) return true;
+    const Ctor = window.AudioContext || window.webkitAudioContext;
+    if (!Ctor) return false;
+    try {
+      ctx = new Ctor();
+    } catch {
+      return false;
+    }
+
+    masterGain = ctx.createGain();
+    masterGain.gain.value = 0;
+    masterGain.connect(ctx.destination);
+
+    // 1. Analog FM static bed (pink + soft white hiss)
+    const staticBuf = createNoiseBuffer(ctx, 3.0, 0.72);
+    const staticNode = ctx.createBufferSource();
+    staticNode.buffer = staticBuf;
+    staticNode.loop = true;
+    staticFilter = ctx.createBiquadFilter();
+    staticFilter.type = 'bandpass';
+    staticFilter.frequency.value = 1480;
+    staticFilter.Q.value = 0.65;
+    staticGain = ctx.createGain();
+    staticGain.gain.value = 0.22;
+    staticNode.connect(staticFilter).connect(staticGain).connect(masterGain);
+    staticNode.start();
+
+    // 2. Soft cabinet band-floor hum warmth
+    const humBuf = createNoiseBuffer(ctx, 2.5, 0.96);
+    const humNode = ctx.createBufferSource();
+    humNode.buffer = humBuf;
+    humNode.loop = true;
+    const humFilter = ctx.createBiquadFilter();
+    humFilter.type = 'lowpass';
+    humFilter.frequency.value = 135;
+    humGain = ctx.createGain();
+    humGain.gain.value = 0.09;
+    humNode.connect(humFilter).connect(humGain).connect(masterGain);
+    humNode.start();
+
+    // 3. Gentle heterodyne tuning whistle when sweeping near target frequency
+    whistleOsc = ctx.createOscillator();
+    whistleOsc.type = 'sine';
+    whistleOsc.frequency.value = 600;
+    whistleGain = ctx.createGain();
+    whistleGain.gain.value = 0;
+    whistleOsc.connect(whistleGain).connect(masterGain);
+    whistleOsc.start();
+
+    // 4. Warm analog chord bed revealed on target lock
+    chordFilter = ctx.createBiquadFilter();
+    chordFilter.type = 'lowpass';
+    chordFilter.frequency.value = 340;
+    chordFilter.Q.value = 1.1;
+    chordGain = ctx.createGain();
+    chordGain.gain.value = 0;
+    chordFilter.connect(chordGain).connect(masterGain);
+
+    // Subtle analog breathing LFO on chord filter cutoff
+    lfoOsc = ctx.createOscillator();
+    lfoOsc.type = 'sine';
+    lfoOsc.frequency.value = 0.19;
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.value = 26;
+    lfoOsc.connect(lfoGain).connect(chordFilter.frequency);
+    lfoOsc.start();
+
+    const voiceGains = [0.22, 0.16, 0.15, 0.13, 0.10];
+    chordOscs = voiceGains.map((gVal, i) => {
+      const osc = ctx.createOscillator();
+      osc.type = i === 0 ? 'triangle' : 'sine';
+      const vg = ctx.createGain();
+      vg.gain.value = gVal;
+      osc.connect(vg).connect(chordFilter);
+      osc.start();
+      return { osc, vg };
+    });
+
+    clickBuffer = createClickBuffer(ctx);
+    selectChord(targetFreq);
+    applyTuning(currentFreq, targetFreq, 0, true);
+    return true;
+  }
+
+  function applyTuning(freq, target, velocity = 0, immediate = false) {
+    currentFreq = freq;
+    targetFreq = target;
+    if (!ctx || !masterGain) return;
+    const now = ctx.currentTime;
+    const tau = immediate ? 0.01 : 0.045;
+    selectChord(targetFreq);
+
+    const { dist, proximity } = PocketRadioCodec.signalProximity(freq, targetFreq);
+
+    // Static shrinks smoothly to a quiet warm hiss when locked
+    const staticLevel = 0.24 * (1 - proximity * 0.88) + Math.min(0.06, Math.abs(velocity) * 0.008);
+    staticGain.gain.setTargetAtTime(staticLevel, now, tau);
+    const filterCenter = 1280 + (1 - proximity) * 520 + Math.min(400, Math.abs(velocity) * 60);
+    staticFilter.frequency.setTargetAtTime(filterCenter, now, tau);
+
+    // Cabinet low hum stays soft and reassuring
+    humGain.gain.setTargetAtTime(0.06 + proximity * 0.04, now, tau);
+
+    // Heterodyne whistle peeks subtly in [0.06, 1.0] MHz band around target, zero-beats at exact lock
+    let wGain = 0;
+    let wFreq = 420;
+    if (dist > 0.05 && dist < 1.05) {
+      const arc = Math.sin(Math.min(1, (dist - 0.05) / 1.0) * Math.PI);
+      wGain = 0.022 * arc;
+      wFreq = 190 + dist * 1350;
+    }
+    whistleGain.gain.setTargetAtTime(wGain, now, 0.035);
+    whistleOsc.frequency.setTargetAtTime(wFreq, now, 0.04);
+
+    // Warm chord opens gently as proximity crosses 0.18
+    const chordAmp = Math.max(0, (proximity - 0.18) / 0.82);
+    const eased = chordAmp * chordAmp * (3 - 2 * chordAmp);
+    chordGain.gain.setTargetAtTime(eased * 0.42, now, 0.08);
+    chordFilter.frequency.setTargetAtTime(320 + eased * 860, now, 0.09);
+  }
+
+  function playDetent(speed = 0) {
+    if (!powered || !detentEnabled || !ctx || ctx.state !== 'running' || !clickBuffer) return;
+    try {
+      const clickNode = ctx.createBufferSource();
+      clickNode.buffer = clickBuffer;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1950 + Math.min(700, Math.abs(speed) * 140);
+      bp.Q.value = 2.4;
+      const g = ctx.createGain();
+      g.gain.value = 0.065 * volume;
+      clickNode.connect(bp).connect(g).connect(ctx.destination);
+      clickNode.start();
+    } catch {}
+  }
+
+  async function setPowered(on) {
+    powered = Boolean(on);
+    if (powered) {
+      if (!ensureContext()) {
+        powered = false;
+        return false;
+      }
+      try {
+        if (ctx.state === 'suspended') await ctx.resume();
+      } catch {
+        return false;
+      }
+      const now = ctx.currentTime;
+      masterGain.gain.cancelScheduledValues(now);
+      masterGain.gain.setTargetAtTime(volume * 0.85, now, 0.06);
+      applyTuning(currentFreq, targetFreq, 0, true);
+      return true;
+    } else if (ctx && masterGain) {
+      const now = ctx.currentTime;
+      masterGain.gain.cancelScheduledValues(now);
+      masterGain.gain.setTargetAtTime(0, now, 0.04);
+      setTimeout(() => {
+        if (!powered && ctx && ctx.state === 'running') {
+          ctx.suspend().catch(() => {});
+        }
+      }, 160);
+    }
+    return false;
+  }
+
+  function setVolume(v) {
+    volume = Math.min(1, Math.max(0, Number(v) || 0));
+    if (powered && ctx && masterGain && ctx.state === 'running') {
+      masterGain.gain.setTargetAtTime(volume * 0.85, ctx.currentTime, 0.04);
+    }
+  }
+
+  function setDetentEnabled(flag) {
+    detentEnabled = Boolean(flag);
+  }
+
+  function suspendForBackground() {
+    if (!ctx || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    masterGain.gain.cancelScheduledValues(now);
+    masterGain.gain.setTargetAtTime(0, now, 0.03);
+    ctx.suspend().catch(() => {});
+  }
+
+  function resumeFromBackground() {
+    if (!powered || !ctx || document.visibilityState !== 'visible') return;
+    ctx.resume().then(() => {
+      if (powered && masterGain) {
+        masterGain.gain.setTargetAtTime(volume * 0.85, ctx.currentTime, 0.08);
+      }
+    }).catch(() => {});
+  }
+
+  function dispose() {
+    powered = false;
+    if (!ctx) return;
+    const old = ctx;
+    ctx = null;
+    masterGain = null;
+    chordOscs = [];
+    try { old.close().catch(() => {}); } catch {}
+  }
+
+  return {
+    setPowered,
+    isPowered: () => powered,
+    setVolume,
+    setDetentEnabled,
+    updateTuning: applyTuning,
+    playDetent,
+    suspendForBackground,
+    resumeFromBackground,
+    dispose
+  };
+})();
+</script>
+<script>
+'use strict';
+
+const el = id => document.getElementById(id);
+const langStorageKey = 'pocket-radio.language';
+const OFFICIAL_URL = 'https://peterkuo.github.io/pocket-radio/';
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const { MIN_FREQ, MAX_FREQ, DEFAULT_FREQ, MAX_MSG_LEN, MAX_HINT_LEN } = PocketRadioCodec;
+const PX_PER_STEP = 14; // 140px per 1.0 MHz on the analog scale ruler
+const DEG_PER_MHZ = 120; // 120 degrees of knob turn sweeps 1.0 MHz
+const TOTAL_STEPS = Math.round((MAX_FREQ - MIN_FREQ) * 10);
+
+const language = el('language');
+const helpDialog = el('helpDialog');
+const composeDialog = el('composeDialog');
+const crashBanner = el('crashBanner');
+const toastEl = el('toast');
+const freqReadout = el('freqReadout');
+const dialWindow = el('dialWindow');
+const dialStatus = el('dialStatus');
+const lockLamp = el('lockLamp');
+const signalBars = [...document.querySelectorAll('#signalBars rect')];
+const scaleViewport = el('scaleViewport');
+const scaleTrack = el('scaleTrack');
+const noteWindow = el('noteWindow');
+const noteMeta = el('noteMeta');
+const noteText = el('noteText');
+const noteVeil = el('noteVeil');
+const noteHint = el('noteHint');
+const tuningKnob = el('tuningKnob');
+const knobCap = el('knobCap');
+const knobKnurl = el('knobKnurl');
+const powerBtn = el('powerBtn');
+const powerLabel = el('powerLabel');
+const composeBtn = el('composeBtn');
+const composeFreq = el('composeFreq');
+const composeMsg = el('composeMsg');
+const composeHint = el('composeHint');
+const msgCount = el('msgCount');
+const hintCount = el('hintCount');
+const shareUrl = el('shareUrl');
+const nativeShareBtn = el('nativeShareBtn');
+const volumeRange = el('volumeRange');
+const volumeVal = el('volumeVal');
+const detentToggle = el('detentToggle');
+
+// Error escape hatch
+function showCrashBanner() {
+  if (crashBanner) crashBanner.hidden = false;
+}
+window.addEventListener('error', showCrashBanner);
+window.addEventListener('unhandledrejection', showCrashBanner);
+el('crashReset').onclick = () => {
+  PocketRadioCodec.resetPrefs();
+  try { localStorage.removeItem(langStorageKey); } catch {}
+  location.replace(location.href);
+};
+
+// State
+let prefs = PocketRadioCodec.loadPrefs();
+let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
+try { choice ||= matchLanguage(localStorage.getItem(langStorageKey)); } catch {}
+let currentLang = 'en';
+let currentFreq = 91.2;
+let lastRoundedStep = Math.round(currentFreq * 10);
+let knobAngle = 0;
+let manualMuted = false;
+let audioNotice = '';
+let composerDirty = false;
+let toastTimer = null;
+let inertiaRaf = null;
+let inertiaVel = 0;
+let lastInertiaTime = 0;
+let repeatTimer = null;
+let repeatDelayTimer = null;
+let scaleMarker = null;
+
+let activeStation = { isDemo: true, f: DEFAULT_FREQ, m: '', h: '', invalid: false };
+
+function t(key) {
+  return messages[currentLang]?.[key] ?? messages.en[key] ?? '';
+}
+
+// Used by site.js so an update never reloads over an unsent composed note.
+function isRadioComposing() {
+  return Boolean(composeDialog?.open && composerDirty);
+}
+
+// Populate language selector
+el('version').textContent = RELEASE;
+language.add(new Option('', 'auto'));
+for (const [code, dict] of Object.entries(messages)) {
+  language.add(new Option(dict.name, code));
+}
+
+function showToast(text) {
+  if (!toastEl || !text) return;
+  toastEl.textContent = text;
+  toastEl.hidden = false;
+  toastEl.style.opacity = '1';
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toastEl.style.opacity = '0';
+    setTimeout(() => {
+      if (toastEl.style.opacity === '0') toastEl.hidden = true;
+    }, 220);
+  }, 1800);
+}
+
+function prefersReducedMotion() {
+  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+// Draw machined radial knurling on rotary knob bezel
+function buildKnobKnurl() {
+  if (!knobKnurl) return;
+  const frag = document.createDocumentFragment();
+  const count = 48;
+  for (let i = 0; i < count; i++) {
+    const rad = (i / count) * Math.PI * 2;
+    const x1 = 100 + Math.cos(rad) * 90;
+    const y1 = 100 + Math.sin(rad) * 90;
+    const x2 = 100 + Math.cos(rad) * 97;
+    const y2 = 100 + Math.sin(rad) * 97;
+    const line = document.createElementNS(SVG_NS, 'line');
+    line.setAttribute('x1', x1.toFixed(1));
+    line.setAttribute('y1', y1.toFixed(1));
+    line.setAttribute('x2', x2.toFixed(1));
+    line.setAttribute('y2', y2.toFixed(1));
+    line.setAttribute('stroke', i % 4 === 0 ? '#6f695d' : '#8a8375');
+    line.setAttribute('stroke-width', i % 4 === 0 ? '2' : '1.2');
+    line.setAttribute('stroke-linecap', 'round');
+    frag.appendChild(line);
+  }
+  knobKnurl.replaceChildren(frag);
+}
+
+// Draw analog FM scale track (87.5 to 108.0 MHz)
+function buildScaleTrack() {
+  if (!scaleTrack) return;
+  const width = TOTAL_STEPS * PX_PER_STEP + 40;
+  scaleTrack.setAttribute('width', String(width));
+  scaleTrack.setAttribute('viewBox', `0 0 ${width} 42`);
+  const frag = document.createDocumentFragment();
+
+  for (let s = 0; s <= TOTAL_STEPS; s++) {
+    const freq10 = Math.round(MIN_FREQ * 10) + s;
+    const x = 20 + s * PX_PER_STEP;
+    const isWhole = freq10 % 10 === 0;
+    const isHalf = !isWhole && freq10 % 5 === 0;
+    const line = document.createElementNS(SVG_NS, 'line');
+    line.setAttribute('x1', String(x));
+    line.setAttribute('x2', String(x));
+    line.setAttribute('y1', isWhole ? '18' : isHalf ? '24' : '30');
+    line.setAttribute('y2', '42');
+    line.setAttribute('stroke', isWhole ? '#ede7da' : isHalf ? '#b8b3a6' : '#6c726b');
+    line.setAttribute('stroke-width', isWhole ? '1.6' : '1');
+    frag.appendChild(line);
+
+    if (isWhole) {
+      const label = document.createElementNS(SVG_NS, 'text');
+      label.setAttribute('x', String(x));
+      label.setAttribute('y', '13');
+      label.setAttribute('fill', '#d9d3c5');
+      label.setAttribute('font-size', '10.5');
+      label.setAttribute('font-family', 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace');
+      label.setAttribute('text-anchor', 'middle');
+      label.textContent = String(freq10 / 10);
+      frag.appendChild(label);
+    }
+  }
+
+  // Subtle amber marker shown ONLY in demo mode so first-time users find 94.3 quickly
+  scaleMarker = document.createElementNS(SVG_NS, 'polygon');
+  const demoX = 20 + Math.round((DEFAULT_FREQ - MIN_FREQ) * 10) * PX_PER_STEP;
+  scaleMarker.setAttribute('points', `${demoX},40 ${demoX - 4},33 ${demoX + 4},33`);
+  scaleMarker.setAttribute('fill', '#e0a960');
+  scaleMarker.setAttribute('opacity', '0.9');
+  frag.appendChild(scaleMarker);
+
+  scaleTrack.replaceChildren(frag);
+}
+
+function updateScaleOffset() {
+  if (!scaleTrack || !scaleViewport) return;
+  const vpW = scaleViewport.clientWidth || 280;
+  const stepPos = (currentFreq - MIN_FREQ) * 10;
+  const x = vpW / 2 - (20 + stepPos * PX_PER_STEP);
+  scaleTrack.style.transform = `translate3d(${x.toFixed(1)}px, 0, 0)`;
+}
+
+function parseStationFromHash() {
+  const decoded = PocketRadioCodec.decodeHash(location.hash);
+  if (decoded && !decoded.invalid) {
+    activeStation = { isDemo: false, f: decoded.f, m: decoded.m, h: decoded.h, invalid: false };
+    // Start recipient away from the secret signal so they experience tuning through static
+    currentFreq = Math.abs(decoded.f - 88.9) >= 3.2 ? 88.9 : 103.7;
+  } else {
+    activeStation = {
+      isDemo: true,
+      f: DEFAULT_FREQ,
+      m: '',
+      h: '',
+      invalid: Boolean(decoded?.invalid)
+    };
+    const saved = prefs.lastFreq;
+    // Start slightly away from 94.3 so demo feel is immediate
+    currentFreq = Math.abs(saved - DEFAULT_FREQ) >= 1.5 ? saved : 91.2;
+  }
+  lastRoundedStep = Math.round(currentFreq * 10);
+  knobAngle = (currentFreq - MIN_FREQ) * DEG_PER_MHZ;
+  if (scaleMarker) {
+    scaleMarker.setAttribute('visibility', activeStation.isDemo ? 'visible' : 'hidden');
+  }
+}
+
+function renderState(velocity = 0) {
+  const roundedFreq = Math.round(currentFreq * 10) / 10;
+  const formatted = roundedFreq.toFixed(1);
+  freqReadout.textContent = formatted;
+  tuningKnob.setAttribute('aria-valuenow', formatted);
+  knobCap.style.transform = `rotate(${knobAngle.toFixed(2)}deg)`;
+  knobKnurl.style.transform = `rotate(${knobAngle.toFixed(2)}deg)`;
+  updateScaleOffset();
+
+  const { proximity, locked } = PocketRadioCodec.signalProximity(currentFreq, activeStation.f);
+  dialWindow.style.setProperty('--warmth', proximity.toFixed(3));
+  dialWindow.dataset.locked = locked ? 'true' : 'false';
+
+  // Signal lamp & 5-bar meter
+  lockLamp.classList.toggle('locked', locked);
+  lockLamp.classList.toggle('near', !locked && proximity > 0.25);
+  const litBars = locked ? 5 : Math.max(1, Math.round(1 + proximity * 4));
+  signalBars.forEach((bar, i) => {
+    bar.classList.toggle('on', i < litBars && !locked);
+    bar.classList.toggle('warm', i < litBars && locked);
+  });
+
+  // Status line
+  if (audioNotice) {
+    dialStatus.textContent = audioNotice;
+  } else if (!PocketRadioAudio.isPowered()) {
+    dialStatus.textContent = t('statusMuted');
+  } else if (locked) {
+    dialStatus.textContent = `${t('statusLocked')} · ${formatted} MHz`;
+  } else if (proximity > 0.25) {
+    dialStatus.textContent = t('statusNear');
+  } else {
+    dialStatus.textContent = t('statusStatic');
+  }
+
+  // Hidden note clarity transition
+  const messageText = activeStation.isDemo ? t('demoText') : activeStation.m;
+  noteText.textContent = messageText;
+  if (locked) {
+    noteWindow.dataset.state = 'locked';
+    noteText.style.opacity = '1';
+    noteText.style.filter = 'blur(0px)';
+    noteVeil.style.opacity = '0';
+    noteMeta.textContent = activeStation.isDemo ? t('demoMeta') : t('tunedMeta');
+  } else if (proximity > 0.12) {
+    const reveal = Math.max(0, (proximity - 0.12) / 0.88);
+    noteWindow.dataset.state = 'emerging';
+    noteText.style.opacity = (reveal * 0.92).toFixed(2);
+    noteText.style.filter = `blur(${((1 - reveal) * 5.5).toFixed(2)}px)`;
+    noteVeil.style.opacity = Math.max(0, 1 - reveal * 1.15).toFixed(2);
+    noteMeta.textContent = activeStation.isDemo ? t('demoMeta') : t('secretMeta');
+  } else {
+    noteWindow.dataset.state = 'static';
+    noteText.style.opacity = '0';
+    noteText.style.filter = 'blur(6px)';
+    noteVeil.style.opacity = '1';
+    noteMeta.textContent = activeStation.isDemo ? t('demoMeta') : t('secretMeta');
+  }
+
+  // Hint line
+  if (activeStation.invalid) {
+    noteHint.textContent = t('invalidHashHint');
+  } else if (activeStation.isDemo) {
+    noteHint.textContent = t('demoHint');
+  } else if (activeStation.h) {
+    noteHint.textContent = `${t('secretHintPrefix')} ${activeStation.h}`;
+  } else {
+    noteHint.textContent = t('secretHintDefault');
+  }
+
+  // Power button visual state
+  const isOn = PocketRadioAudio.isPowered();
+  powerBtn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+  powerLabel.textContent = isOn ? t('powerOff') : t('powerOn');
+
+  PocketRadioAudio.updateTuning(currentFreq, activeStation.f, velocity, false);
+}
+
+function setFrequency(nextFreq, { velocity = 0, playClick = true, save = true } = {}) {
+  const clamped = Math.min(MAX_FREQ, Math.max(MIN_FREQ, nextFreq));
+  currentFreq = clamped;
+  knobAngle = (clamped - MIN_FREQ) * DEG_PER_MHZ;
+  const roundedStep = Math.round(clamped * 10);
+  if (roundedStep !== lastRoundedStep) {
+    lastRoundedStep = roundedStep;
+    if (playClick) PocketRadioAudio.playDetent(velocity);
+    if (save && activeStation.isDemo) {
+      prefs = PocketRadioCodec.savePrefs({ lastFreq: roundedStep / 10 }) || prefs;
+    }
+  }
+  renderState(velocity);
+}
+
+function stopInertia() {
+  if (inertiaRaf !== null) {
+    cancelAnimationFrame(inertiaRaf);
+    inertiaRaf = null;
+  }
+  inertiaVel = 0;
+}
+
+function startInertia(initialMHzPerSec) {
+  stopInertia();
+  if (prefersReducedMotion() || Math.abs(initialMHzPerSec) < 0.25) return;
+  inertiaVel = Math.max(-7.5, Math.min(7.5, initialMHzPerSec));
+  lastInertiaTime = performance.now();
+  const tick = now => {
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastInertiaTime) / 1000));
+    lastInertiaTime = now;
+    const next = currentFreq + inertiaVel * dt;
+    if (next <= MIN_FREQ || next >= MAX_FREQ) {
+      setFrequency(next <= MIN_FREQ ? MIN_FREQ : MAX_FREQ, { velocity: 0, playClick: true });
+      stopInertia();
+      return;
+    }
+    setFrequency(next, { velocity: inertiaVel, playClick: true });
+    // Gentle analog flywheel damping
+    inertiaVel *= Math.pow(0.08, dt);
+    if (Math.abs(inertiaVel) < 0.12) {
+      stopInertia();
+      renderState(0);
+      return;
+    }
+    inertiaRaf = requestAnimationFrame(tick);
+  };
+  inertiaRaf = requestAnimationFrame(tick);
+}
+
+let audioToggleSeq = 0;
+async function toggleAudio(forceOn) {
+  const targetOn = forceOn !== undefined ? forceOn : !PocketRadioAudio.isPowered();
+  const seq = ++audioToggleSeq;
+  audioNotice = '';
+  if (!targetOn) {
+    manualMuted = true;
+    await PocketRadioAudio.setPowered(false);
+    if (seq === audioToggleSeq) renderState(0);
+    return;
+  }
+  manualMuted = false;
+  const hasAudio = Boolean(window.AudioContext || window.webkitAudioContext);
+  if (!hasAudio) {
+    audioNotice = t('audioUnavailable');
+    renderState(0);
+    return;
+  }
+  const ok = await PocketRadioAudio.setPowered(true);
+  if (seq !== audioToggleSeq) return;
+  if (!ok) {
+    audioNotice = t('audioBlocked');
+  }
+  renderState(0);
+}
+
+async function autoWakeAudio() {
+  if (manualMuted || PocketRadioAudio.isPowered()) return;
+  if (!(window.AudioContext || window.webkitAudioContext)) return;
+  await toggleAudio(true);
+}
+
+// Rotary knob pointer interaction
+let knobDragging = false;
+let knobPointerId = null;
+let prevAngleRad = 0;
+let lastMoveTime = 0;
+let smoothedVel = 0;
+
+function angleFromPointer(e) {
+  const rect = tuningKnob.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  return Math.atan2(e.clientY - cy, e.clientX - cx);
+}
+
+tuningKnob.addEventListener('pointerdown', e => {
+  if (e.button !== 0 && e.pointerType === 'mouse') return;
+  stopInertia();
+  knobDragging = true;
+  knobPointerId = e.pointerId;
+  prevAngleRad = angleFromPointer(e);
+  lastMoveTime = performance.now();
+  smoothedVel = 0;
+  tuningKnob.classList.add('dragging');
+  try { tuningKnob.setPointerCapture(e.pointerId); } catch {}
+  autoWakeAudio();
+});
+
+tuningKnob.addEventListener('pointermove', e => {
+  if (!knobDragging || e.pointerId !== knobPointerId) return;
+  const curRad = angleFromPointer(e);
+  let deltaRad = curRad - prevAngleRad;
+  if (deltaRad > Math.PI) deltaRad -= Math.PI * 2;
+  else if (deltaRad < -Math.PI) deltaRad += Math.PI * 2;
+  prevAngleRad = curRad;
+  const deltaDeg = deltaRad * (180 / Math.PI);
+  const deltaMHz = deltaDeg / DEG_PER_MHZ;
+  const now = performance.now();
+  const dt = Math.max(0.008, (now - lastMoveTime) / 1000);
+  lastMoveTime = now;
+  const instVel = deltaMHz / dt;
+  smoothedVel = smoothedVel * 0.6 + instVel * 0.4;
+  setFrequency(currentFreq + deltaMHz, { velocity: smoothedVel, playClick: true });
+});
+
+function endKnobDrag(e) {
+  if (!knobDragging || (e && e.pointerId !== knobPointerId)) return;
+  knobDragging = false;
+  tuningKnob.classList.remove('dragging');
+  if (e) {
+    try { tuningKnob.releasePointerCapture(e.pointerId); } catch {}
+  }
+  const idleMs = performance.now() - lastMoveTime;
+  if (idleMs < 90) startInertia(smoothedVel);
+  else renderState(0);
+}
+tuningKnob.addEventListener('pointerup', endKnobDrag);
+tuningKnob.addEventListener('pointercancel', endKnobDrag);
+
+// Direct horizontal drag on the frequency scale ruler
+let scaleDragging = false;
+let scalePointerId = null;
+let scaleStartX = 0;
+let scaleStartFreq = 0;
+let scaleLastTime = 0;
+let scaleLastFreq = 0;
+let scaleVel = 0;
+
+scaleViewport.addEventListener('pointerdown', e => {
+  if (e.button !== 0 && e.pointerType === 'mouse') return;
+  stopInertia();
+  scaleDragging = true;
+  scalePointerId = e.pointerId;
+  scaleStartX = e.clientX;
+  scaleStartFreq = currentFreq;
+  scaleLastFreq = currentFreq;
+  scaleLastTime = performance.now();
+  scaleVel = 0;
+  try { scaleViewport.setPointerCapture(e.pointerId); } catch {}
+  autoWakeAudio();
+});
+
+scaleViewport.addEventListener('pointermove', e => {
+  if (!scaleDragging || e.pointerId !== scalePointerId) return;
+  const dx = e.clientX - scaleStartX;
+  const deltaMHz = -(dx / PX_PER_STEP) * 0.1;
+  const next = scaleStartFreq + deltaMHz;
+  const now = performance.now();
+  const dt = Math.max(0.008, (now - scaleLastTime) / 1000);
+  scaleVel = scaleVel * 0.55 + ((next - scaleLastFreq) / dt) * 0.45;
+  scaleLastFreq = next;
+  scaleLastTime = now;
+  setFrequency(next, { velocity: scaleVel, playClick: true });
+});
+
+function endScaleDrag(e) {
+  if (!scaleDragging || (e && e.pointerId !== scalePointerId)) return;
+  scaleDragging = false;
+  if (e) {
+    try { scaleViewport.releasePointerCapture(e.pointerId); } catch {}
+  }
+  if (performance.now() - scaleLastTime < 90) startInertia(scaleVel);
+  else renderState(0);
+}
+scaleViewport.addEventListener('pointerup', endScaleDrag);
+scaleViewport.addEventListener('pointercancel', endScaleDrag);
+
+// Wheel & keyboard tuning
+function onWheelTune(e) {
+  e.preventDefault();
+  stopInertia();
+  autoWakeAudio();
+  const raw = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+  const dir = raw > 0 ? 1 : -1;
+  const step = e.shiftKey ? 1.0 : 0.1;
+  setFrequency(Math.round((currentFreq + dir * step) * 10) / 10, { velocity: dir * 1.2, playClick: true });
+}
+tuningKnob.addEventListener('wheel', onWheelTune, { passive: false });
+scaleViewport.addEventListener('wheel', onWheelTune, { passive: false });
+
+tuningKnob.addEventListener('keydown', e => {
+  let delta = 0;
+  if (e.key === 'ArrowRight' || e.key === 'ArrowUp') delta = e.shiftKey ? 1.0 : 0.1;
+  else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') delta = e.shiftKey ? -1.0 : -0.1;
+  else if (e.key === 'PageUp') delta = 2.0;
+  else if (e.key === 'PageDown') delta = -2.0;
+  else if (e.key === 'Home') { e.preventDefault(); stopInertia(); setFrequency(MIN_FREQ, { playClick: true }); return; }
+  else if (e.key === 'End') { e.preventDefault(); stopInertia(); setFrequency(MAX_FREQ, { playClick: true }); return; }
+  else return;
+  e.preventDefault();
+  stopInertia();
+  autoWakeAudio();
+  setFrequency(Math.round((currentFreq + delta) * 10) / 10, { velocity: delta * 2, playClick: true });
+});
+
+// Fine-tune +/- buttons with press-and-hold repeat
+function stopRepeat() {
+  if (repeatDelayTimer) { clearTimeout(repeatDelayTimer); repeatDelayTimer = null; }
+  if (repeatTimer) { clearInterval(repeatTimer); repeatTimer = null; }
+}
+
+function bindStepButton(btn, delta) {
+  const stepOnce = () => {
+    stopInertia();
+    setFrequency(Math.round((currentFreq + delta) * 10) / 10, { velocity: delta * 2, playClick: true });
+  };
+  btn.addEventListener('click', e => {
+    // Handle keyboard Enter/Space clicks (detail === 0) without double firing after pointerdown
+    if (e.detail === 0) {
+      autoWakeAudio();
+      stepOnce();
+    }
+  });
+  btn.addEventListener('pointerdown', e => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    stopRepeat();
+    autoWakeAudio();
+    stepOnce();
+    repeatDelayTimer = setTimeout(() => {
+      repeatTimer = setInterval(stepOnce, 95);
+    }, 380);
+  });
+  btn.addEventListener('pointerup', stopRepeat);
+  btn.addEventListener('pointercancel', stopRepeat);
+  btn.addEventListener('pointerleave', stopRepeat);
+}
+bindStepButton(el('stepDown'), -0.1);
+bindStepButton(el('stepUp'), 0.1);
+
+// Primary action bar
+powerBtn.onclick = () => toggleAudio();
+
+// Share / Compose dialog
+function getShareBaseUrl() {
+  if (location.protocol === 'https:') {
+    return location.origin + location.pathname;
+  }
+  return OFFICIAL_URL;
+}
+
+function updateComposerPreview() {
+  const msg = composeMsg.value;
+  const hint = composeHint.value;
+  msgCount.textContent = `${msg.length} / ${MAX_MSG_LEN}`;
+  hintCount.textContent = `${hint.length} / ${MAX_HINT_LEN}`;
+  const validFreq = PocketRadioCodec.roundFreq(composeFreq.value);
+  const trimmedMsg = PocketRadioCodec.sanitizeText(msg, MAX_MSG_LEN);
+  if (validFreq !== null && trimmedMsg) {
+    const hash = PocketRadioCodec.encodePayload({ f: validFreq, m: trimmedMsg, h: hint });
+    shareUrl.value = getShareBaseUrl() + hash;
+  } else {
+    shareUrl.value = '';
+  }
+  if (nativeShareBtn) {
+    nativeShareBtn.hidden = !(typeof navigator.share === 'function' && Boolean(shareUrl.value));
+  }
+}
+
+composeBtn.onclick = () => {
+  if (!composerDirty) {
+    const isLockedSecret = !activeStation.isDemo &&
+      PocketRadioCodec.signalProximity(currentFreq, activeStation.f).locked;
+    composeFreq.value = isLockedSecret
+      ? activeStation.f.toFixed(1)
+      : (Math.round(currentFreq * 10) / 10).toFixed(1);
+    composeMsg.value = isLockedSecret ? activeStation.m : '';
+    composeHint.value = isLockedSecret ? activeStation.h : '';
+  }
+  updateComposerPreview();
+  composeDialog.showModal();
+};
+
+el('useCurrentFreq').onclick = () => {
+  composeFreq.value = (Math.round(currentFreq * 10) / 10).toFixed(1);
+  composerDirty = true;
+  updateComposerPreview();
+};
+
+for (const input of [composeFreq, composeMsg, composeHint]) {
+  input.addEventListener('input', () => {
+    composerDirty = true;
+    updateComposerPreview();
+  });
+}
+
+function validateComposer() {
+  const freq = PocketRadioCodec.roundFreq(composeFreq.value);
+  if (freq === null) {
+    showToast(t('invalidFreq'));
+    composeFreq.focus();
+    return null;
+  }
+  const msg = PocketRadioCodec.sanitizeText(composeMsg.value, MAX_MSG_LEN);
+  if (!msg) {
+    showToast(t('emptyMsg'));
+    composeMsg.focus();
+    return null;
+  }
+  const hint = PocketRadioCodec.sanitizeText(composeHint.value, MAX_HINT_LEN);
+  return { f: freq, m: msg, h: hint };
+}
+
+el('copyLinkBtn').onclick = async () => {
+  const payload = validateComposer();
+  if (!payload) return;
+  const link = getShareBaseUrl() + PocketRadioCodec.encodePayload(payload);
+  shareUrl.value = link;
+  let copied = false;
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(link);
+      copied = true;
+    }
+  } catch {}
+  if (!copied) {
+    try {
+      shareUrl.focus();
+      shareUrl.select();
+      copied = document.execCommand('copy');
+    } catch {}
+  }
+  if (copied) {
+    showToast(t('linkCopied'));
+  } else {
+    shareUrl.focus();
+    shareUrl.select();
+    showToast(t('copyFailed'));
+  }
+};
+
+nativeShareBtn.onclick = async () => {
+  const payload = validateComposer();
+  if (!payload) return;
+  const link = getShareBaseUrl() + PocketRadioCodec.encodePayload(payload);
+  if (typeof navigator.share !== 'function') return;
+  try {
+    await navigator.share({
+      title: t('appName'),
+      text: payload.h ? `${t('secretHintPrefix')} ${payload.h}` : t('appName'),
+      url: link
+    });
+  } catch {
+    // User cancelled or share unavailable — stay silent and let them copy manually.
+  }
+};
+
+el('testTuneBtn').onclick = () => {
+  const payload = validateComposer();
+  if (!payload) return;
+  const hash = PocketRadioCodec.encodePayload(payload);
+  try {
+    if (location.protocol === 'file:') location.hash = hash;
+    else history.replaceState(null, '', hash);
+  } catch {}
+  composerDirty = false;
+  composeDialog.close();
+  parseStationFromHash();
+  renderState(0);
+  showToast(t('loadedTest'));
+};
+
+el('demoResetBtn').onclick = () => {
+  try {
+    if (location.protocol === 'file:') {
+      location.hash = '';
+    } else {
+      const url = new URL(location.href);
+      url.hash = '';
+      history.replaceState(null, '', url);
+    }
+  } catch {}
+  composerDirty = false;
+  composeDialog.close();
+  parseStationFromHash();
+  renderState(0);
+  showToast(t('loadedDemo'));
+};
+
+// Help & preferences
+el('help').onclick = () => helpDialog.showModal();
+
+volumeRange.value = String(Math.round(prefs.volume * 100));
+volumeVal.textContent = `${Math.round(prefs.volume * 100)}%`;
+detentToggle.checked = prefs.detentClick;
+PocketRadioAudio.setVolume(prefs.volume);
+PocketRadioAudio.setDetentEnabled(prefs.detentClick);
+
+volumeRange.addEventListener('input', () => {
+  const pct = Number(volumeRange.value);
+  volumeVal.textContent = `${pct}%`;
+  const v = pct / 100;
+  PocketRadioAudio.setVolume(v);
+  prefs = PocketRadioCodec.savePrefs({ volume: v }) || prefs;
+});
+
+detentToggle.addEventListener('change', () => {
+  PocketRadioAudio.setDetentEnabled(detentToggle.checked);
+  prefs = PocketRadioCodec.savePrefs({ detentClick: detentToggle.checked }) || prefs;
+});
+
+el('clearPrefsBtn').onclick = () => {
+  PocketRadioCodec.resetPrefs();
+  prefs = PocketRadioCodec.loadPrefs();
+  volumeRange.value = String(Math.round(prefs.volume * 100));
+  volumeVal.textContent = `${Math.round(prefs.volume * 100)}%`;
+  detentToggle.checked = prefs.detentClick;
+  PocketRadioAudio.setVolume(prefs.volume);
+  PocketRadioAudio.setDetentEnabled(prefs.detentClick);
+  showToast(t('prefsReset'));
+};
+
+// Close dialogs on backdrop click
+for (const dlg of [helpDialog, composeDialog]) {
+  dlg.addEventListener('click', e => {
+    if (e.target === dlg) dlg.close();
+  });
+}
+
+// Global keyboard shortcut: '?' opens Help when not editing text
+document.addEventListener('keydown', e => {
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+  const tag = document.activeElement?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (e.key === '?' && !helpDialog.open && !composeDialog.open) {
+    e.preventDefault();
+    helpDialog.showModal();
+  }
+});
+
+// Translation
+function translate() {
+  const code = choice || detectLanguage(navigator.languages, navigator.language);
+  currentLang = code;
+  const dict = messages[code];
+  document.documentElement.lang = code;
+  document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
+  document.title = dict.appName;
+  language.options[0].textContent = dict.auto;
+  language.value = choice || 'auto';
+
+  el('language').setAttribute('aria-label', dict.language);
+  el('help').setAttribute('aria-label', dict.help);
+  el('close').setAttribute('aria-label', dict.close);
+  el('composeClose').setAttribute('aria-label', dict.close);
+  tuningKnob.setAttribute('aria-label', dict.appName);
+
+  composeMsg.placeholder = dict.msgPlaceholder;
+  composeHint.placeholder = dict.hintPlaceholder;
+
+  for (const node of document.querySelectorAll('[data-text]')) {
+    const key = node.dataset.text;
+    if (dict[key] !== undefined) node.textContent = dict[key];
+  }
+
+  const fb = el('feedback');
+  if (fb) {
+    const ver = typeof RELEASE === 'string' ? RELEASE : '';
+    const params = new URLSearchParams({ app: 'pocket-radio', v: ver, lang: code });
+    fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
+  }
+  renderState(0);
+}
+
+language.onchange = () => {
+  choice = matchLanguage(language.value);
+  try {
+    if (choice) localStorage.setItem(langStorageKey, choice);
+    else localStorage.removeItem(langStorageKey);
+  } catch {}
+  if (location.protocol !== 'file:') {
+    const url = new URL(location.href);
+    url.searchParams.delete('lang');
+    history.replaceState(null, '', url);
+  }
+  translate();
+};
+
+window.addEventListener('languagechange', () => {
+  if (!choice) translate();
+});
+
+window.addEventListener('hashchange', () => {
+  stopInertia();
+  parseStationFromHash();
+  renderState(0);
+});
+
+// Lifecycle: suspend audio & timers when hidden, close AudioContext on pagehide
+document.addEventListener('visibilitychange', () => {
+  stopRepeat();
+  if (document.visibilityState === 'hidden') {
+    stopInertia();
+    PocketRadioAudio.suspendForBackground();
+  } else {
+    PocketRadioAudio.resumeFromBackground();
+  }
+});
+
+window.addEventListener('pagehide', () => {
+  stopRepeat();
+  stopInertia();
+  PocketRadioAudio.dispose();
+});
+
+window.addEventListener('blur', stopRepeat);
+window.addEventListener('resize', updateScaleOffset);
+
+// Initialize
+buildKnobKnurl();
+buildScaleTrack();
+parseStationFromHash();
+translate();
+</script>
+</body>
+</html>

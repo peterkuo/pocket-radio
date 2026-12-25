@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f2eee5">
+  <meta name="description" content="Pocket Radio — a minimal vintage FM radio. Turn the dial through analog static to tune a warm chord and reveal a note hidden in the URL hash.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Pocket Radio">
+  <meta property="og:description" content="Turn the analog dial through quiet FM static to reveal a hidden note stored only in the URL hash.">
+  <meta property="og:image" content="https://peterkuo.github.io/pocket-radio/icons/app-512.png">
+  <title>Pocket Radio</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./codec.js"></script>
+  <script defer src="./audio.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <div id="crashBanner" class="crash-banner" role="alert" hidden>
+    <span data-text="errorFallback">Something went wrong.</span>
+    <button id="crashReset" type="button" data-text="errorReset">Reset &amp; reload</button>
+  </div>
+
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand-group">
+        <strong id="appTitle" data-text="appName">Pocket Radio</strong>
+        <span class="meta-line" dir="ltr"><small id="version"></small><span class="meta-sep"> · Beta</span><span class="meta-author"> by TaiOne</span></span>
+      </div>
+      <div class="topbar-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <section class="radio-body" aria-label="FM Radio">
+      <!-- Left / Top Deck: Dial Window + Speaker/Note Plate -->
+      <div class="display-deck">
+        <div class="dial-window" id="dialWindow" dir="ltr">
+          <div class="dial-top">
+            <span class="band-label">FM · MHz</span>
+            <div class="signal-cluster">
+              <span class="lock-lamp" id="lockLamp" aria-hidden="true"></span>
+              <svg class="signal-bars" id="signalBars" viewBox="0 0 34 16" aria-hidden="true">
+                <rect x="0" y="12" width="4" height="4" rx="1" data-bar="1"></rect>
+                <rect x="7" y="9" width="4" height="7" rx="1" data-bar="2"></rect>
+                <rect x="14" y="6" width="4" height="10" rx="1" data-bar="3"></rect>
+                <rect x="21" y="3" width="4" height="13" rx="1" data-bar="4"></rect>
+                <rect x="28" y="0" width="4" height="16" rx="1" data-bar="5"></rect>
+              </svg>
+            </div>
+          </div>
+
+          <div class="freq-row">
+            <output id="freqReadout" class="freq-readout" aria-live="off">88.9</output>
+            <span class="freq-unit">MHz</span>
+          </div>
+
+          <div class="scale-viewport" id="scaleViewport">
+            <svg class="scale-track" id="scaleTrack" height="42" aria-hidden="true"></svg>
+            <div class="scale-needle" aria-hidden="true"></div>
+          </div>
+
+          <div class="dial-status" id="dialStatus" role="status" aria-live="polite"></div>
+        </div>
+
+        <div class="speaker-panel" id="speakerPanel">
+          <div class="speaker-grille" aria-hidden="true"></div>
+          <div class="note-window" id="noteWindow" data-state="static">
+            <div class="note-meta" id="noteMeta"></div>
+            <p class="note-text" id="noteText"></p>
+            <div class="note-static-veil" id="noteVeil" aria-hidden="true">
+              <span class="static-line"></span>
+              <span class="static-line short"></span>
+              <span class="static-line"></span>
+            </div>
+          </div>
+          <div class="note-hint" id="noteHint"></div>
+        </div>
+      </div>
+
+      <!-- Right / Bottom Deck: Rotary Knob + Primary Controls -->
+      <div class="control-deck">
+        <div class="knob-row" dir="ltr">
+          <button id="stepDown" class="step-btn" type="button" aria-label="-0.1 MHz">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="6" y1="12" x2="18" y2="12"></line>
+            </svg>
+          </button>
+
+          <div class="knob-stage">
+            <div
+              id="tuningKnob"
+              class="tuning-knob"
+              role="slider"
+              tabindex="0"
+              aria-label="FM tuning dial"
+              aria-valuemin="87.5"
+              aria-valuemax="108.0"
+              aria-valuenow="88.9"
+            >
+              <svg class="knob-knurl" viewBox="0 0 200 200" aria-hidden="true" id="knobKnurl"></svg>
+              <div class="knob-cap" id="knobCap">
+                <span class="knob-marker" aria-hidden="true"></span>
+                <span class="knob-dimple" aria-hidden="true"></span>
+              </div>
+            </div>
+          </div>
+
+          <button id="stepUp" class="step-btn" type="button" aria-label="+0.1 MHz">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="12" y1="6" x2="12" y2="18"></line>
+              <line x1="6" y1="12" x2="18" y2="12"></line>
+            </svg>
+          </button>
+        </div>
+
+        <div class="action-bar">
+          <button id="powerBtn" class="action-btn power-btn" type="button" aria-pressed="false">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3v8"></path>
+              <path d="M6.6 6.6a8 8 0 1 0 10.8 0"></path>
+            </svg>
+            <span id="powerLabel" data-text="powerOn">Sound on</span>
+          </button>
+
+          <button id="composeBtn" class="action-btn compose-btn" type="button" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 20h9"></path>
+              <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+            </svg>
+            <span data-text="composeBtn">Hide a note</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Composer & Share Dialog (R053: primary-page share/create flow) -->
+  <dialog id="composeDialog" aria-labelledby="composeTitle">
+    <form method="dialog" class="dialog-head">
+      <h2 id="composeTitle" data-text="composeTitle">Hide a note</h2>
+      <button id="composeClose" type="submit" aria-label="Close">×</button>
+    </form>
+
+    <div class="compose-body">
+      <p class="dialog-lead" data-text="composeLead"></p>
+
+      <div class="field">
+        <label for="composeFreq" data-text="freqLabel">Frequency (87.5–108.0 MHz)</label>
+        <div class="freq-input-row" dir="ltr">
+          <input id="composeFreq" type="number" min="87.5" max="108.0" step="0.1" inputmode="decimal" value="94.3">
+          <span class="unit-tag">MHz</span>
+          <button id="useCurrentFreq" type="button" class="inline-btn" data-text="useCurrent">Use dial</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="label-row">
+          <label for="composeMsg" data-text="msgLabel">Short note</label>
+          <small id="msgCount" dir="ltr">0 / 200</small>
+        </div>
+        <textarea id="composeMsg" rows="3" maxlength="200" placeholder=""></textarea>
+      </div>
+
+      <div class="field">
+        <div class="label-row">
+          <label for="composeHint" data-text="hintLabel">Clue (optional)</label>
+          <small id="hintCount" dir="ltr">0 / 60</small>
+        </div>
+        <input id="composeHint" type="text" maxlength="60" placeholder="">
+      </div>
+
+      <div class="field">
+        <label for="shareUrl" data-text="linkLabel">Generated link</label>
+        <input id="shareUrl" class="share-url" type="text" readonly dir="ltr">
+        <p class="field-note" data-text="privacyNote"></p>
+      </div>
+
+      <div class="compose-actions">
+        <button id="copyLinkBtn" type="button" class="primary-btn" data-text="copyLink">Copy link</button>
+        <button id="nativeShareBtn" type="button" class="secondary-btn" data-text="shareBtn" hidden>Share</button>
+        <button id="testTuneBtn" type="button" class="secondary-btn" data-text="testTune">Load &amp; tune</button>
+      </div>
+
+      <div class="compose-foot">
+        <button id="demoResetBtn" type="button" class="link-btn" data-text="resetDemo">Return to demo signal</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Help Dialog (Preferences, Updates, Offline, History, Author, Feedback) -->
+  <dialog id="helpDialog" aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" type="submit" aria-label="Close">×</button>
+    </form>
+
+    <div class="help-section">
+      <p data-text="helpHow"></p>
+      <p data-text="helpAudio"></p>
+      <p data-text="helpHash"></p>
+    </div>
+
+    <div class="help-prefs">
+      <h3 data-text="prefsTitle">Preferences</h3>
+      <div class="pref-row">
+        <label for="volumeRange" data-text="volumeLabel">Volume</label>
+        <div class="volume-wrap" dir="ltr">
+          <input id="volumeRange" type="range" min="0" max="100" step="1" value="72">
+          <span id="volumeVal" class="tabular">72%</span>
+        </div>
+      </div>
+      <label class="pref-check">
+        <input id="detentToggle" type="checkbox" checked>
+        <span data-text="detentLabel">Dial click feedback</span>
+      </label>
+      <button id="clearPrefsBtn" type="button" class="inline-btn" data-text="clearPrefs">Reset preferences</button>
+    </div>
+
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="pocket-radio.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">Explore other apps by TaiOne ↗</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=pocket-radio&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+      </div>
+    </footer>
+  </dialog>
+</body>
+</html>
