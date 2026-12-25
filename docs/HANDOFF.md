@@ -1,6 +1,6 @@
 # pocket-radio 專案交接
 
-> 狀態：建置與驗證完成，待 GitHub 建倉冷卻期結束後執行推送與 Pages 發布（`v001 · Beta`）。
+> 狀態：已完成 `v001 · Beta` 建置、驗收、GitHub 建倉推送、Pages 部署確認、Local 清單登記與公開目錄投遞（投遞箱 `#35`）。
 
 ## 目標與使用情境
 
@@ -53,13 +53,17 @@ node ../webapp-kit/tools/stability-smoke.mjs pocket-radio
 
 ## GitHub 儲存庫、Pages、公開目錄與正式網址
 
-- 預計儲存庫：`https://github.com/peterkuo/pocket-radio`（公開、`main` 根目錄部署 Pages）
-- 預計正式網址：`https://peterkuo.github.io/pocket-radio/`
-- 發布狀態：待 `gh-throttle.mjs` 冷卻結束後建立儲存庫、推送並啟用 Pages、送入 `publish-app.mjs pocket-radio --publish --auto-queue`。
+- 儲存庫：`https://github.com/peterkuo/pocket-radio`（公開、`main` 根目錄部署 Pages）
+- 首版交付提交：`e76f8b8b4d14d3caeb1a5a021a29072758b29b48`（`v001 · Beta`）
+- 正式網址：`https://peterkuo.github.io/pocket-radio/`（GitHub Pages API 回報 `status: "built"`、`https_enforced: true`）
+- 線上 HTTP 查核備註：本機目前 DNS 將 `peterkuo.github.io` 解析至 `202.39.62.156`，造成本機 `curl` 與 `Invoke-WebRequest` 連線逾時（`webApps` 亦同）；屬本機網路環境限制，Pages 建置狀態已由 GitHub API 確認為 `built`，待可正常連至 `github.io` 的網路或實機再行線上開啟驗收。
+- 工作流備註：目前 `gh` OAuth Token 未包含 `workflow` scope，首次推送前已移除 `.github/workflows/verify.yml`（本機驗證指令照常運作）。
+- 公開目錄投遞：已透過 `publish-app.mjs pocket-radio --sync --queue` 送入 `directory_queue`（`id: 35`，`status: "pending"`），待 `webApps` 專屬窗口批次 `flush`。
+- Local 測試清單：已執行 `catalog.mjs --add pocket-radio "Pocket Radio"` 完成登記（exit 0）。
 - 統計與驗證：正式站採 GoatCounter 端點（`/pocket-radio/` 固定路徑，不含 hash 與參數）；Google Search Console 尚未單獨驗證。
 
 ## 已知限制與下一步
 
 - URL hash 編碼僅防網址預覽劇透，非密碼學加密；已於分享視窗與 README 誠實標註。
 - 手機靜音鍵、鎖屏或切至背景會暫停 WebAudio。
-- 下一步：完成 GitHub 發布、Pages 驗收與公開目錄投遞後回寫正式 SHA 與線上驗收結果；後續視回饋進行 5 角色黑盒假人驗貨並評估轉正。
+- 下一步：由 `webApps` 專屬窗口批次消化 `directory_queue`；在可連線 `github.io` 的實機（iPhone Safari / Android Chrome）複驗正式站與觸控阻尼手感；後續轉正前依 `PERSONA-QA.md` 進行 5 角色黑盒假人驗貨。
