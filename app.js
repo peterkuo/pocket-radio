@@ -37,7 +37,7 @@ const composeMsg = el('composeMsg');
 const composeHint = el('composeHint');
 const msgCount = el('msgCount');
 const hintCount = el('hintCount');
-const shareUrl = el('shareUrl');
+const demoResetBtn = el('demoResetBtn');
 const nativeShareBtn = el('nativeShareBtn');
 const volumeRange = el('volumeRange');
 const volumeVal = el('volumeVal');
@@ -66,6 +66,7 @@ let knobAngle = 0;
 let manualMuted = false;
 let audioNotice = '';
 let composerDirty = false;
+let testedDraft = null;
 let toastTimer = null;
 let inertiaRaf = null;
 let inertiaVel = 0;
@@ -92,18 +93,50 @@ for (const [code, dict] of Object.entries(messages)) {
   language.add(new Option(dict.name, code));
 }
 
-function showToast(text) {
+function hideToast() {
+  if (!toastEl) return;
+  if (toastTimer) {
+    clearTimeout(toastTimer);
+    toastTimer = null;
+  }
+  toastEl.classList.remove('show', 'has-action');
+  if (typeof toastEl.hidePopover === 'function') {
+    try { if (toastEl.matches(':popover-open')) toastEl.hidePopover(); } catch {}
+  }
+}
+
+function showToast(text, { durationMs = 1800, actionLabel = '', onAction = null } = {}) {
   if (!toastEl || !text) return;
-  toastEl.textContent = text;
-  toastEl.hidden = false;
-  toastEl.style.opacity = '1';
-  if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    toastEl.style.opacity = '0';
-    setTimeout(() => {
-      if (toastEl.style.opacity === '0') toastEl.hidden = true;
-    }, 220);
-  }, 1800);
+  if (toastTimer) {
+    clearTimeout(toastTimer);
+    toastTimer = null;
+  }
+  toastEl.replaceChildren();
+  const span = document.createElement('span');
+  span.className = 'toast-text';
+  span.textContent = text;
+  toastEl.appendChild(span);
+
+  const hasAction = Boolean(actionLabel && typeof onAction === 'function');
+  toastEl.classList.toggle('has-action', hasAction);
+  if (hasAction) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'toast-action';
+    btn.textContent = actionLabel;
+    btn.onclick = () => {
+      hideToast();
+      onAction();
+    };
+    toastEl.appendChild(btn);
+  }
+
+  if (typeof toastEl.showPopover === 'function') {
+    try { if (toastEl.matches(':popover-open')) toastEl.hidePopover(); } catch {}
+    try { toastEl.showPopover(); } catch {}
+  }
+  toastEl.classList.add('show');
+  toastTimer = setTimeout(hideToast, durationMs);
 }
 
 function prefersReducedMotion() {
@@ -283,6 +316,11 @@ function renderState(velocity = 0) {
     noteHint.textContent = t('secretHintDefault');
   }
 
+  // Demo exit button visible only when viewing a non-demo hidden signal
+  if (demoResetBtn) {
+    demoResetBtn.hidden = activeStation.isDemo;
+  }
+
   // Power button visual state
   const isOn = PocketRadioAudio.isPowered();
   powerBtn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
@@ -298,7 +336,12 @@ function setFrequency(nextFreq, { velocity = 0, playClick = true, save = true } 
   const roundedStep = Math.round(clamped * 10);
   if (roundedStep !== lastRoundedStep) {
     lastRoundedStep = roundedStep;
-    if (playClick) PocketRadioAudio.playDetent(velocity);
+    if (playClick) {
+      PocketRadioAudio.playDetent(velocity);
+      if (prefs.detentClick && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        try { navigator.vibrate(4); } catch {}
+      }
+    }
     if (save && activeStation.isDemo) {
       prefs = PocketRadioCodec.savePrefs({ lastFreq: roundedStep / 10 }) || prefs;
     }
@@ -314,9 +357,24 @@ function stopInertia() {
   inertiaVel = 0;
 }
 
+function snapFrequencyAfterRelease() {
+  const { locked } = PocketRadioCodec.signalProximity(currentFreq, activeStation.f);
+  const snapped = locked
+    ? activeStation.f
+    : Math.round(currentFreq * 10) / 10;
+  if (Math.abs(snapped - currentFreq) > 1e-6) {
+    setFrequency(snapped, { velocity: 0, playClick: false, save: true });
+  } else {
+    renderState(0);
+  }
+}
+
 function startInertia(initialMHzPerSec) {
   stopInertia();
-  if (prefersReducedMotion() || Math.abs(initialMHzPerSec) < 0.25) return;
+  if (prefersReducedMotion() || Math.abs(initialMHzPerSec) < 0.25) {
+    snapFrequencyAfterRelease();
+    return;
+  }
   inertiaVel = Math.max(-7.5, Math.min(7.5, initialMHzPerSec));
   lastInertiaTime = performance.now();
   const tick = now => {
@@ -326,6 +384,7 @@ function startInertia(initialMHzPerSec) {
     if (next <= MIN_FREQ || next >= MAX_FREQ) {
       setFrequency(next <= MIN_FREQ ? MIN_FREQ : MAX_FREQ, { velocity: 0, playClick: true });
       stopInertia();
+      snapFrequencyAfterRelease();
       return;
     }
     setFrequency(next, { velocity: inertiaVel, playClick: true });
@@ -333,7 +392,7 @@ function startInertia(initialMHzPerSec) {
     inertiaVel *= Math.pow(0.08, dt);
     if (Math.abs(inertiaVel) < 0.12) {
       stopInertia();
-      renderState(0);
+      snapFrequencyAfterRelease();
       return;
     }
     inertiaRaf = requestAnimationFrame(tick);
@@ -342,7 +401,7 @@ function startInertia(initialMHzPerSec) {
 }
 
 let audioToggleSeq = 0;
-async function toggleAudio(forceOn) {
+async function toggleAudio(forceOn, { silentFail = false } = {}) {
   const targetOn = forceOn !== undefined ? forceOn : !PocketRadioAudio.isPowered();
   const seq = ++audioToggleSeq;
   audioNotice = '';
@@ -355,13 +414,13 @@ async function toggleAudio(forceOn) {
   manualMuted = false;
   const hasAudio = Boolean(window.AudioContext || window.webkitAudioContext);
   if (!hasAudio) {
-    audioNotice = t('audioUnavailable');
+    if (!silentFail) audioNotice = t('audioUnavailable');
     renderState(0);
     return;
   }
   const ok = await PocketRadioAudio.setPowered(true);
   if (seq !== audioToggleSeq) return;
-  if (!ok) {
+  if (!ok && !silentFail) {
     audioNotice = t('audioBlocked');
   }
   renderState(0);
@@ -370,21 +429,24 @@ async function toggleAudio(forceOn) {
 async function autoWakeAudio() {
   if (manualMuted || PocketRadioAudio.isPowered()) return;
   if (!(window.AudioContext || window.webkitAudioContext)) return;
-  await toggleAudio(true);
+  await toggleAudio(true, { silentFail: true });
 }
 
-// Rotary knob pointer interaction
+// Rotary knob pointer interaction (with 12px center deadzone)
+const KNOB_DEADZONE_PX = 12;
 let knobDragging = false;
 let knobPointerId = null;
-let prevAngleRad = 0;
+let prevAngleRad = null;
 let lastMoveTime = 0;
 let smoothedVel = 0;
 
-function angleFromPointer(e) {
+function pointerPolar(e) {
   const rect = tuningKnob.getBoundingClientRect();
   const cx = rect.left + rect.width / 2;
   const cy = rect.top + rect.height / 2;
-  return Math.atan2(e.clientY - cy, e.clientX - cx);
+  const dx = e.clientX - cx;
+  const dy = e.clientY - cy;
+  return { angle: Math.atan2(dy, dx), dist: Math.hypot(dx, dy) };
 }
 
 tuningKnob.addEventListener('pointerdown', e => {
@@ -392,7 +454,8 @@ tuningKnob.addEventListener('pointerdown', e => {
   stopInertia();
   knobDragging = true;
   knobPointerId = e.pointerId;
-  prevAngleRad = angleFromPointer(e);
+  const p = pointerPolar(e);
+  prevAngleRad = p.dist >= KNOB_DEADZONE_PX ? p.angle : null;
   lastMoveTime = performance.now();
   smoothedVel = 0;
   tuningKnob.classList.add('dragging');
@@ -402,11 +465,17 @@ tuningKnob.addEventListener('pointerdown', e => {
 
 tuningKnob.addEventListener('pointermove', e => {
   if (!knobDragging || e.pointerId !== knobPointerId) return;
-  const curRad = angleFromPointer(e);
-  let deltaRad = curRad - prevAngleRad;
+  const p = pointerPolar(e);
+  if (p.dist < KNOB_DEADZONE_PX) return;
+  if (prevAngleRad === null) {
+    prevAngleRad = p.angle;
+    lastMoveTime = performance.now();
+    return;
+  }
+  let deltaRad = p.angle - prevAngleRad;
   if (deltaRad > Math.PI) deltaRad -= Math.PI * 2;
   else if (deltaRad < -Math.PI) deltaRad += Math.PI * 2;
-  prevAngleRad = curRad;
+  prevAngleRad = p.angle;
   const deltaDeg = deltaRad * (180 / Math.PI);
   const deltaMHz = deltaDeg / DEG_PER_MHZ;
   const now = performance.now();
@@ -420,13 +489,15 @@ tuningKnob.addEventListener('pointermove', e => {
 function endKnobDrag(e) {
   if (!knobDragging || (e && e.pointerId !== knobPointerId)) return;
   knobDragging = false;
+  prevAngleRad = null;
   tuningKnob.classList.remove('dragging');
   if (e) {
     try { tuningKnob.releasePointerCapture(e.pointerId); } catch {}
   }
+  autoWakeAudio();
   const idleMs = performance.now() - lastMoveTime;
   if (idleMs < 90) startInertia(smoothedVel);
-  else renderState(0);
+  else snapFrequencyAfterRelease();
 }
 tuningKnob.addEventListener('pointerup', endKnobDrag);
 tuningKnob.addEventListener('pointercancel', endKnobDrag);
@@ -473,8 +544,9 @@ function endScaleDrag(e) {
   if (e) {
     try { scaleViewport.releasePointerCapture(e.pointerId); } catch {}
   }
+  autoWakeAudio();
   if (performance.now() - scaleLastTime < 90) startInertia(scaleVel);
-  else renderState(0);
+  else snapFrequencyAfterRelease();
 }
 scaleViewport.addEventListener('pointerup', endScaleDrag);
 scaleViewport.addEventListener('pointercancel', endScaleDrag);
@@ -519,9 +591,9 @@ function bindStepButton(btn, delta) {
     setFrequency(Math.round((currentFreq + delta) * 10) / 10, { velocity: delta * 2, playClick: true });
   };
   btn.addEventListener('click', e => {
+    autoWakeAudio();
     // Handle keyboard Enter/Space clicks (detail === 0) without double firing after pointerdown
     if (e.detail === 0) {
-      autoWakeAudio();
       stepOnce();
     }
   });
@@ -559,26 +631,23 @@ function updateComposerPreview() {
   hintCount.textContent = `${hint.length} / ${MAX_HINT_LEN}`;
   const validFreq = PocketRadioCodec.roundFreq(composeFreq.value);
   const trimmedMsg = PocketRadioCodec.sanitizeText(msg, MAX_MSG_LEN);
-  if (validFreq !== null && trimmedMsg) {
-    const hash = PocketRadioCodec.encodePayload({ f: validFreq, m: trimmedMsg, h: hint });
-    shareUrl.value = getShareBaseUrl() + hash;
-  } else {
-    shareUrl.value = '';
-  }
+  const hasValidLink = validFreq !== null && Boolean(trimmedMsg);
   if (nativeShareBtn) {
-    nativeShareBtn.hidden = !(typeof navigator.share === 'function' && Boolean(shareUrl.value));
+    nativeShareBtn.hidden = !(typeof navigator.share === 'function' && hasValidLink);
   }
 }
 
 composeBtn.onclick = () => {
   if (!composerDirty) {
-    const isLockedSecret = !activeStation.isDemo &&
-      PocketRadioCodec.signalProximity(currentFreq, activeStation.f).locked;
-    composeFreq.value = isLockedSecret
-      ? activeStation.f.toFixed(1)
-      : (Math.round(currentFreq * 10) / 10).toFixed(1);
-    composeMsg.value = isLockedSecret ? activeStation.m : '';
-    composeHint.value = isLockedSecret ? activeStation.h : '';
+    if (testedDraft) {
+      composeFreq.value = testedDraft.f;
+      composeMsg.value = testedDraft.m;
+      composeHint.value = testedDraft.h;
+    } else {
+      composeFreq.value = (Math.round(currentFreq * 10) / 10).toFixed(1);
+      composeMsg.value = '';
+      composeHint.value = '';
+    }
   }
   updateComposerPreview();
   composeDialog.showModal();
@@ -618,7 +687,6 @@ el('copyLinkBtn').onclick = async () => {
   const payload = validateComposer();
   if (!payload) return;
   const link = getShareBaseUrl() + PocketRadioCodec.encodePayload(payload);
-  shareUrl.value = link;
   let copied = false;
   try {
     if (navigator.clipboard?.writeText) {
@@ -627,19 +695,20 @@ el('copyLinkBtn').onclick = async () => {
     }
   } catch {}
   if (!copied) {
+    const temp = document.createElement('textarea');
+    temp.value = link;
+    temp.setAttribute('readonly', '');
+    temp.style.position = 'fixed';
+    temp.style.opacity = '0';
+    (composeDialog.open ? composeDialog : document.body).appendChild(temp);
     try {
-      shareUrl.focus();
-      shareUrl.select();
+      temp.focus();
+      temp.select();
       copied = document.execCommand('copy');
     } catch {}
+    temp.remove();
   }
-  if (copied) {
-    showToast(t('linkCopied'));
-  } else {
-    shareUrl.focus();
-    shareUrl.select();
-    showToast(t('copyFailed'));
-  }
+  showToast(copied ? t('linkCopied') : t('copyFailed'));
 };
 
 nativeShareBtn.onclick = async () => {
@@ -661,6 +730,7 @@ nativeShareBtn.onclick = async () => {
 el('testTuneBtn').onclick = () => {
   const payload = validateComposer();
   if (!payload) return;
+  testedDraft = { f: payload.f.toFixed(1), m: payload.m, h: payload.h };
   const hash = PocketRadioCodec.encodePayload(payload);
   try {
     if (location.protocol === 'file:') location.hash = hash;
@@ -684,7 +754,8 @@ el('demoResetBtn').onclick = () => {
     }
   } catch {}
   composerDirty = false;
-  composeDialog.close();
+  testedDraft = null;
+  if (composeDialog.open) composeDialog.close();
   parseStationFromHash();
   renderState(0);
   showToast(t('loadedDemo'));
@@ -712,15 +783,27 @@ detentToggle.addEventListener('change', () => {
   prefs = PocketRadioCodec.savePrefs({ detentClick: detentToggle.checked }) || prefs;
 });
 
-el('clearPrefsBtn').onclick = () => {
-  PocketRadioCodec.resetPrefs();
-  prefs = PocketRadioCodec.loadPrefs();
+function applyPrefsToControls() {
   volumeRange.value = String(Math.round(prefs.volume * 100));
   volumeVal.textContent = `${Math.round(prefs.volume * 100)}%`;
   detentToggle.checked = prefs.detentClick;
   PocketRadioAudio.setVolume(prefs.volume);
   PocketRadioAudio.setDetentEnabled(prefs.detentClick);
-  showToast(t('prefsReset'));
+}
+
+el('clearPrefsBtn').onclick = () => {
+  const prev = { ...prefs };
+  PocketRadioCodec.resetPrefs();
+  prefs = PocketRadioCodec.loadPrefs();
+  applyPrefsToControls();
+  showToast(t('prefsReset'), {
+    durationMs: 4200,
+    actionLabel: t('undo'),
+    onAction: () => {
+      prefs = PocketRadioCodec.savePrefs(prev) || prev;
+      applyPrefsToControls();
+    }
+  });
 };
 
 // Close dialogs on backdrop click
@@ -756,7 +839,7 @@ function translate() {
   el('help').setAttribute('aria-label', dict.help);
   el('close').setAttribute('aria-label', dict.close);
   el('composeClose').setAttribute('aria-label', dict.close);
-  tuningKnob.setAttribute('aria-label', dict.appName);
+  tuningKnob.setAttribute('aria-label', dict.dialLabel || 'FM tuning dial');
 
   composeMsg.placeholder = dict.msgPlaceholder;
   composeHint.placeholder = dict.hintPlaceholder;
@@ -795,6 +878,7 @@ window.addEventListener('languagechange', () => {
 
 window.addEventListener('hashchange', () => {
   stopInertia();
+  testedDraft = null;
   parseStationFromHash();
   renderState(0);
 });

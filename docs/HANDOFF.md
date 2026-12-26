@@ -1,6 +1,6 @@
 # pocket-radio 專案交接
 
-> 狀態：已完成 `v001 · Beta` 建置、驗收、GitHub 建倉推送、Pages 部署確認、Local 清單登記與公開目錄投遞（投遞箱 `#35`）。
+> 狀態：已完成 `v002 · Beta` 評審修繕（依 `docs/REVIEW.md` 修復 WebAudio 假開機檢測、放手 0.1 MHz 磁吸對齊、回覆空白流與試調草稿保存、電台雪花遮罩與 R098/R099 基準），並通過全套自動化驗收。
 
 ## 目標與使用情境
 
@@ -17,8 +17,8 @@
 
 ## 預覽編號與 Beta 標記
 
-- `version.js`：`const RELEASE = 'v001';`
-- 頁首顯示：`v001 · Beta by TaiOne`（`dir="ltr"`，可選取純文字、不可點擊）。
+- `version.js`：`const RELEASE = 'v002';`
+- 頁首顯示：`v002 · Beta by TaiOne`（`dir="ltr"`，可選取純文字、不可點擊）。
 - 日後轉正（移除 `Beta`）前須依 `webapp-kit/docs/PERSONA-QA.md` 通過 5 角色黑盒假人驗貨。
 
 ## 檔案分工、資料保存與離線機制
@@ -34,11 +34,19 @@
 
 ## 已測項目與結果
 
-- `node --test tools/verify.mjs`：20/20 PASS（含 18 語系完整性、離線單檔稽核、SW 快取清單、GoatCounter 隔離、歷史版本封存安全檢查、孤兒控件檢查、`PocketRadioCodec` 編解碼與距離函數測試）。
-- `node ../webapp-kit/tools/stability-lint.mjs pocket-radio --strict`：PASS（0 error, 0 warn）。
-- `node ../webapp-kit/tools/stability-smoke.mjs pocket-radio`：PASS（5/5 gates）。
-- 無頭 Edge E2E 與視覺檢查（`390×844` 直向、`844×390` 橫向、`1280×800` 桌機、`zh-TW`、`de`、`ar` RTL、`file:// offline.html`）：13/13 PASS，零 `console.error`/`pageerror`、零水平溢位、主按鈕均 ≥ 44×44px。
-- 實機待測：iPhone Safari / Android Chrome 實際觸控阻尼手感、實體靜音鍵行為、加入主畫面獨立啟動與 Siri / 分享選單。
+- **v002 評審修繕（2026-12-26，依 `docs/REVIEW.md`）**：
+  - 修復 `audio.js` `setPowered(true)` 未確認 `ctx.state === 'running'` 的假開機盲區，並在 `pointerup`/`click` 補靜默喚醒重試，`isPowered()` 嚴格核對 `ctx.state === 'running'`。
+  - 旋鈕與刻度尺拖曳放手及慣性停止後自動磁吸對齊至 `0.1 MHz` 刻度（進入鎖定門檻內微吸至 `activeStation.f`），並加入旋鈕圓心 12px 角度死區保護。
+  - 修正創作與回覆流程：收件人鎖定他人暗訊後點「藏一段話」開出空白新草稿；「載入並試轉」保留未完成草稿不蒸發；移除 `#composeDialog` 內的 `#shareUrl` Base64 唯讀框；將「回到示範頻段」移至主畫面暗訊卡片頂部（僅於非示範訊號時顯示，44px 熱區）。
+  - `#noteVeil` 骨架屏橫條改為純 CSS 電台雪花靜電遮罩；新增 Android 棘輪微震（`navigator.vibrate(4)`，受 `detentToggle` 控制）；修正 `#tuningKnob` 18 語系 `aria-label`（`dialLabel`）。
+  - 落實 `R098`（`#toast` 改為 Top Layer `popover="manual"` 安全包裝）與 `R099`（「重設偏好」提供 4.2 秒可點擊「復原 / Undo」Toast，補齊 18 語系 `undo`）。
+  - `node tools/offline.mjs` 重建 `offline.html`（`v002`）。
+  - `node --test tools/verify.mjs`：20/20 PASS。
+  - `node ../webapp-kit/tools/stability-lint.mjs pocket-radio --strict`：PASS（0 error, 0 warn）。
+  - `node ../webapp-kit/tools/stability-smoke.mjs pocket-radio`：PASS（5/5 gates）。
+- **v001 首版基線**：
+  - 無頭 Edge E2E 與視覺檢查（`390×844` 直向、`844×390` 橫向、`1280×800` 桌機、`zh-TW`、`de`、`ar` RTL、`file:// offline.html`）：13/13 PASS，零 `console.error`/`pageerror`、零水平溢位、主按鈕均 ≥ 44×44px。
+  - 實機待測：iPhone Safari / Android Chrome 實際觸控阻尼手感、實體靜音鍵行為、加入主畫面獨立啟動與 Siri / 分享選單。
 
 ## 本機預覽、測試、建置與發布指令
 

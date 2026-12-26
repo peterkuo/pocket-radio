@@ -51,7 +51,7 @@ const messages = {
     "testTune": "Load & tune",
     "resetDemo": "Return to demo signal",
     "linkCopied": "Link copied.",
-    "copyFailed": "Copy failed. Select the link field manually.",
+    "copyFailed": "Copy failed. Try Share or copy again.",
     "invalidFreq": "Enter a frequency between 87.5 and 108.0 MHz.",
     "emptyMsg": "Write a short note before copying.",
     "loadedTest": "Hidden signal loaded. Turn the dial to find it.",
@@ -79,7 +79,9 @@ const messages = {
     "clearPrefs": "Reset preferences",
     "prefsReset": "Preferences reset.",
     "errorFallback": "Something went wrong. Reset settings and reload.",
-    "errorReset": "Reset & reload"
+    "errorReset": "Reset & reload",
+    "dialLabel": "FM tuning dial",
+    "undo": "Undo"
   },
   "zh-TW": {
     "name": "繁體中文",
@@ -131,7 +133,7 @@ const messages = {
     "testTune": "載入並試轉",
     "resetDemo": "回到示範頻段",
     "linkCopied": "已複製網址。",
-    "copyFailed": "無法自動複製，請直接選取上方網址。",
+    "copyFailed": "無法自動複製，請再試一次或改用分享。",
     "invalidFreq": "請輸入 87.5 到 108.0 之間的頻率。",
     "emptyMsg": "請先輸入短句內容。",
     "loadedTest": "已載入暗訊，轉動旋鈕找找看。",
@@ -159,7 +161,9 @@ const messages = {
     "clearPrefs": "重設偏好",
     "prefsReset": "已重設偏好。",
     "errorFallback": "畫面發生未預期的錯誤，可重設設定後重新載入。",
-    "errorReset": "重設並重載"
+    "errorReset": "重設並重載",
+    "dialLabel": "FM 調頻旋鈕",
+    "undo": "復原"
   },
   "zh-CN": {
     "name": "简体中文",
@@ -211,7 +215,7 @@ const messages = {
     "testTune": "载入并试转",
     "resetDemo": "回到示范频段",
     "linkCopied": "已复制网址。",
-    "copyFailed": "无法自动复制，请直接选取上方网址。",
+    "copyFailed": "无法自动复制，请再试一次或改用分享。",
     "invalidFreq": "请输入 87.5 到 108.0 之间的频率。",
     "emptyMsg": "请先输入短句内容。",
     "loadedTest": "已载入暗讯，转动旋钮找找看。",
@@ -239,7 +243,9 @@ const messages = {
     "clearPrefs": "重置偏好",
     "prefsReset": "已重置偏好。",
     "errorFallback": "页面发生意外错误，可重置设置后重新加载。",
-    "errorReset": "重置并重载"
+    "errorReset": "重置并重载",
+    "dialLabel": "FM 调频旋钮",
+    "undo": "撤销"
   },
   "ja": {
     "name": "日本語",
@@ -319,7 +325,9 @@ const messages = {
     "clearPrefs": "設定をリセット",
     "prefsReset": "設定をリセットしました。",
     "errorFallback": "問題が発生しました。",
-    "errorReset": "リセットして再読込"
+    "errorReset": "リセットして再読込",
+    "dialLabel": "FM チューニングダイヤル",
+    "undo": "元に戻す"
   },
   "ko": {
     "name": "한국어",
@@ -399,7 +407,9 @@ const messages = {
     "clearPrefs": "설정 초기화",
     "prefsReset": "설정이 초기화되었습니다.",
     "errorFallback": "문제가 발생했습니다.",
-    "errorReset": "초기화 및 새로고침"
+    "errorReset": "초기화 및 새로고침",
+    "dialLabel": "FM 튜닝 다이얼",
+    "undo": "실행 취소"
   },
   "es": {
     "name": "Español",
@@ -479,7 +489,9 @@ const messages = {
     "clearPrefs": "Restablecer",
     "prefsReset": "Preferencias restablecidas.",
     "errorFallback": "Algo salió mal.",
-    "errorReset": "Restablecer y recargar"
+    "errorReset": "Restablecer y recargar",
+    "dialLabel": "Dial de sintonización FM",
+    "undo": "Deshacer"
   },
   "pt": {
     "name": "Português",
@@ -559,7 +571,9 @@ const messages = {
     "clearPrefs": "Redefinir",
     "prefsReset": "Preferências redefinidas.",
     "errorFallback": "Algo deu errado.",
-    "errorReset": "Redefinir e recarregar"
+    "errorReset": "Redefinir e recarregar",
+    "dialLabel": "Seletor de sintonia FM",
+    "undo": "Desfazer"
   },
   "fr": {
     "name": "Français",
@@ -639,7 +653,9 @@ const messages = {
     "clearPrefs": "Réinitialiser",
     "prefsReset": "Préférences réinitialisées.",
     "errorFallback": "Une erreur est survenue.",
-    "errorReset": "Réinitialiser"
+    "errorReset": "Réinitialiser",
+    "dialLabel": "Molette de syntonisation FM",
+    "undo": "Annuler"
   },
   "de": {
     "name": "Deutsch",
@@ -719,7 +735,9 @@ const messages = {
     "clearPrefs": "Zurücksetzen",
     "prefsReset": "Einstellungen zurückgesetzt.",
     "errorFallback": "Ein Fehler ist aufgetreten.",
-    "errorReset": "Neu laden"
+    "errorReset": "Neu laden",
+    "dialLabel": "FM-Abstimmrad",
+    "undo": "Rückgängig"
   },
   "it": {
     "name": "Italiano",
@@ -799,7 +817,9 @@ const messages = {
     "clearPrefs": "Ripristina",
     "prefsReset": "Preferenze ripristinate.",
     "errorFallback": "Si è verificato un errore.",
-    "errorReset": "Ricarica"
+    "errorReset": "Ricarica",
+    "dialLabel": "Manopola di sintonia FM",
+    "undo": "Annulla"
   },
   "ru": {
     "name": "Русский",
@@ -879,7 +899,9 @@ const messages = {
     "clearPrefs": "Сбросить",
     "prefsReset": "Настройки сброшены.",
     "errorFallback": "Произошла ошибка.",
-    "errorReset": "Перезагрузить"
+    "errorReset": "Перезагрузить",
+    "dialLabel": "Ручка настройки FM",
+    "undo": "Отменить"
   },
   "tr": {
     "name": "Türkçe",
@@ -959,7 +981,9 @@ const messages = {
     "clearPrefs": "Sıfırla",
     "prefsReset": "Tercihler sıfırlandı.",
     "errorFallback": "Bir sorun oluştu.",
-    "errorReset": "Yenile"
+    "errorReset": "Yenile",
+    "dialLabel": "FM ayar kadranı",
+    "undo": "Geri al"
   },
   "ar": {
     "name": "العربية",
@@ -1039,7 +1063,9 @@ const messages = {
     "clearPrefs": "إعادة ضبط",
     "prefsReset": "تمت إعادة الضبط.",
     "errorFallback": "حدث خطأ غير متوقع.",
-    "errorReset": "إعادة التحميل"
+    "errorReset": "إعادة التحميل",
+    "dialLabel": "قرص موالفة FM",
+    "undo": "تراجع"
   },
   "hi": {
     "name": "हिन्दी",
@@ -1119,7 +1145,9 @@ const messages = {
     "clearPrefs": "रीसेट करें",
     "prefsReset": "प्राथमिकताएँ रीसेट हुईं।",
     "errorFallback": "कुछ गड़बड़ हुई।",
-    "errorReset": "पुनः लोड करें"
+    "errorReset": "पुनः लोड करें",
+    "dialLabel": "FM ट्यूनिंग डायल",
+    "undo": "पूर्ववत करें"
   },
   "bn": {
     "name": "বাংলা",
@@ -1199,7 +1227,9 @@ const messages = {
     "clearPrefs": "রিসেট",
     "prefsReset": "রিসেট হয়েছে।",
     "errorFallback": "একটি সমস্যা হয়েছে।",
-    "errorReset": "রিলোড করুন"
+    "errorReset": "রিলোড করুন",
+    "dialLabel": "FM টিউনিং ডায়াল",
+    "undo": "পূর্বাবস্থায় ফেরান"
   },
   "id": {
     "name": "Bahasa Indonesia",
@@ -1279,7 +1309,9 @@ const messages = {
     "clearPrefs": "Reset",
     "prefsReset": "Preferensi direset.",
     "errorFallback": "Terjadi kesalahan.",
-    "errorReset": "Muat ulang"
+    "errorReset": "Muat ulang",
+    "dialLabel": "Kenop penyetelan FM",
+    "undo": "Urungkan"
   },
   "vi": {
     "name": "Tiếng Việt",
@@ -1359,7 +1391,9 @@ const messages = {
     "clearPrefs": "Đặt lại",
     "prefsReset": "Đã đặt lại tùy chọn.",
     "errorFallback": "Đã xảy ra lỗi.",
-    "errorReset": "Tải lại"
+    "errorReset": "Tải lại",
+    "dialLabel": "Núm dò đài FM",
+    "undo": "Hoàn tác"
   },
   "th": {
     "name": "ไทย",
@@ -1439,7 +1473,9 @@ const messages = {
     "clearPrefs": "รีเซ็ต",
     "prefsReset": "รีเซ็ตแล้ว",
     "errorFallback": "เกิดข้อผิดพลาด",
-    "errorReset": "โหลดใหม่"
+    "errorReset": "โหลดใหม่",
+    "dialLabel": "ปุ่มหมุนจูนคลื่น FM",
+    "undo": "เลิกทำ"
   }
 };
 

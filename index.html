@@ -78,12 +78,14 @@
         <div class="speaker-panel" id="speakerPanel">
           <div class="speaker-grille" aria-hidden="true"></div>
           <div class="note-window" id="noteWindow" data-state="static">
-            <div class="note-meta" id="noteMeta"></div>
+            <div class="note-meta-row">
+              <div class="note-meta" id="noteMeta"></div>
+              <button id="demoResetBtn" type="button" class="demo-exit-btn" data-text="resetDemo" hidden>Return to demo signal</button>
+            </div>
             <p class="note-text" id="noteText"></p>
             <div class="note-static-veil" id="noteVeil" aria-hidden="true">
-              <span class="static-line"></span>
-              <span class="static-line short"></span>
-              <span class="static-line"></span>
+              <span class="static-snow"></span>
+              <span class="static-scan"></span>
             </div>
           </div>
           <div class="note-hint" id="noteHint"></div>
@@ -147,7 +149,7 @@
     </section>
   </main>
 
-  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <div id="toast" class="toast" popover="manual" role="status" aria-live="polite"></div>
 
   <!-- Composer & Share Dialog (R053: primary-page share/create flow) -->
   <dialog id="composeDialog" aria-labelledby="composeTitle">
@@ -184,20 +186,12 @@
         <input id="composeHint" type="text" maxlength="60" placeholder="">
       </div>
 
-      <div class="field">
-        <label for="shareUrl" data-text="linkLabel">Generated link</label>
-        <input id="shareUrl" class="share-url" type="text" readonly dir="ltr">
-        <p class="field-note" data-text="privacyNote"></p>
-      </div>
+      <p class="field-note compose-privacy" data-text="privacyNote"></p>
 
       <div class="compose-actions">
         <button id="copyLinkBtn" type="button" class="primary-btn" data-text="copyLink">Copy link</button>
         <button id="nativeShareBtn" type="button" class="secondary-btn" data-text="shareBtn" hidden>Share</button>
         <button id="testTuneBtn" type="button" class="secondary-btn" data-text="testTune">Load &amp; tune</button>
-      </div>
-
-      <div class="compose-foot">
-        <button id="demoResetBtn" type="button" class="link-btn" data-text="resetDemo">Return to demo signal</button>
       </div>
     </div>
   </dialog>

@@ -221,8 +221,8 @@ const PocketRadioAudio = (() => {
   }
 
   async function setPowered(on) {
-    powered = Boolean(on);
-    if (powered) {
+    const wantOn = Boolean(on);
+    if (wantOn) {
       if (!ensureContext()) {
         powered = false;
         return false;
@@ -230,22 +230,31 @@ const PocketRadioAudio = (() => {
       try {
         if (ctx.state === 'suspended') await ctx.resume();
       } catch {
+        powered = false;
         return false;
       }
+      if (ctx.state !== 'running') {
+        powered = false;
+        return false;
+      }
+      powered = true;
       const now = ctx.currentTime;
       masterGain.gain.cancelScheduledValues(now);
       masterGain.gain.setTargetAtTime(volume * 0.85, now, 0.06);
       applyTuning(currentFreq, targetFreq, 0, true);
       return true;
-    } else if (ctx && masterGain) {
-      const now = ctx.currentTime;
-      masterGain.gain.cancelScheduledValues(now);
-      masterGain.gain.setTargetAtTime(0, now, 0.04);
-      setTimeout(() => {
-        if (!powered && ctx && ctx.state === 'running') {
-          ctx.suspend().catch(() => {});
-        }
-      }, 160);
+    } else {
+      powered = false;
+      if (ctx && masterGain) {
+        const now = ctx.currentTime;
+        masterGain.gain.cancelScheduledValues(now);
+        masterGain.gain.setTargetAtTime(0, now, 0.04);
+        setTimeout(() => {
+          if (!powered && ctx && ctx.state === 'running') {
+            ctx.suspend().catch(() => {});
+          }
+        }, 160);
+      }
     }
     return false;
   }
@@ -272,7 +281,7 @@ const PocketRadioAudio = (() => {
   function resumeFromBackground() {
     if (!powered || !ctx || document.visibilityState !== 'visible') return;
     ctx.resume().then(() => {
-      if (powered && masterGain) {
+      if (powered && masterGain && ctx && ctx.state === 'running') {
         masterGain.gain.setTargetAtTime(volume * 0.85, ctx.currentTime, 0.08);
       }
     }).catch(() => {});
@@ -290,7 +299,7 @@ const PocketRadioAudio = (() => {
 
   return {
     setPowered,
-    isPowered: () => powered,
+    isPowered: () => Boolean(powered && ctx && ctx.state === 'running'),
     setVolume,
     setDetentEnabled,
     updateTuning: applyTuning,
