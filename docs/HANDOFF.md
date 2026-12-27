@@ -75,3 +75,5 @@ node ../webapp-kit/tools/stability-smoke.mjs pocket-radio
 - URL hash 編碼僅防網址預覽劇透，非密碼學加密；已於分享視窗與 README 誠實標註。
 - 手機靜音鍵、鎖屏或切至背景會暫停 WebAudio。
 - 下一步：由 `webApps` 專屬窗口批次消化 `directory_queue`；在可連線 `github.io` 的實機（iPhone Safari / Android Chrome）複驗正式站與觸控阻尼手感；後續轉正前依 `PERSONA-QA.md` 進行 5 角色黑盒假人驗貨。
+
+- 2026-12-27 (v003): 依 R105/R154 補齊 `[hidden] { display: none !important; }` / `#toast:not(:popover-open):not(.show)` 防護，`stability-lint` 0 錯誤與 `stability-smoke` 8/8 通過。
